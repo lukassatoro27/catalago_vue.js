@@ -10,7 +10,7 @@ Foram adaptados vitrine, detalhes, cesta com vários produtos e checkout. Isso n
 
 | Área | Comportamento implementado |
 |---|---|
-| Aparência | Logo e ativos públicos da Shopping; banners de `site_banners`; cores, cards e tipografia da fonte real. Sem avaliações fixas ou frete grátis inventados. |
+| Aparência | Logo e ativos públicos da Shopping; banners de `site_banners`. Checkout com formulários completos no desktop, cinco etapas apenas no celular, cupom separado do resumo e pagamento em modal. |
 | Cesta | Vários produtos/quantidades em `cart.ts`; IDs e quantidades persistidos localmente. Produto indisponível ou quantidade acima do estoque bloqueiam a continuidade. |
 | Valores | Produtos e preços são atualizados antes do pedido. Alteração de preço exige nova revisão. O pagamento só recebe o total confirmado pelo servidor. |
 | Frete | Um frete no total da cesta. Expressa substitui normal; não se multiplica pela quantidade. |
@@ -202,3 +202,25 @@ O cliente não repete pagamentos automaticamente. Timeout ou erro HTTP não prov
 Se o retorno da criação do pedido trouxer ID, ele é guardado mesmo quando a conferência de valores falha. Perda da resposta de `create_order` antes de obter o ID e recuperação de cartão após recarregar dependem de garantias adicionais do backend. A tela de retomada restaura apenas o Pix autorizado salvo neste navegador.
 
 **Nenhum banco remoto, SQL, configuração de frete/cupom ou função publicada foi alterado; não houve deploy nem pagamento real.** A implantação existente ainda precisa confirmar autorização, preços, desconto, estoque, idempotência, webhooks e os contratos listados acima. Consulte [VALIDACAO.md](./VALIDACAO.md) para a execução local e seus limites; este documento não fixa a contagem de testes.
+
+
+## 7. Revisão do checkout: formulário, celular e modal
+
+A fonte de apresentação continua sendo `CheckoutPage.jsx` e `PaymentMethodModal.jsx` da Shopping. `SmartCheckout.jsx` e o checkout funerário do backup não foram usados como modelo dessa tela.
+
+| Tela | Organização desta versão |
+| --- | --- |
+| Celular, abaixo de 768 px | Uma etapa visível por vez: Cartinha, Endereço, Data/horário, Seus dados e Revisão. Cupom e resumo aparecem na revisão. |
+| Tablet, de 768 a 1.023 px | Todos os cards visíveis, na ordem Cartinha, Entrega, Seus dados e resumo. |
+| Desktop, a partir de 1.024 px | Formulários em duas partes da largura, cupom/resumo em uma. Ordem da coluna principal: Seus dados, Entrega e Cartinha. |
+| Pagamento | Janela central com Pix e Cartão de Crédito, aberta após `create_order` e conferência do valor. |
+
+O CEP é consultado ao completar oito dígitos após 600 ms, ou imediatamente ao sair do campo. Um identificador de requisição impede que uma resposta atrasada valide outro CEP. Cidade/UF permanecem determinadas pelo serviço; data e período ficam bloqueados antes da confirmação. CPF, CEP e telefones recebem máscaras visuais; o CPF enviado em `p_metadata` continua sem pontuação.
+
+A validação de todas as informações ocorre antes de criar o pedido, inclusive quando o formulário completo é usado no desktop. No celular, cada avanço valida sua seção e a revisão oferece botões Editar. A cartinha é opcional, com ação explícita para continuar sem mensagem. A troca de dia em São Paulo limpa CEP, data e período de um formulário ainda não enviado, preservando os demais campos.
+
+O estado financeiro fica no componente pai. Fechar o modal não limpa `orderId`, total confirmado, Pix, chave de tentativa do cartão ou bloqueio por pagamento pendente/incerto. Ao reabrir, o mesmo pedido é exibido; não são chamados `create_order` ou `generate-pix` automaticamente. O diálogo não fecha enquanto uma operação está em andamento. Com o diálogo fechado, novas submissões ficam bloqueadas tanto no Brick quanto na função de pagamento; um callback tardio do SDK não inicia uma cobrança.
+
+A aparência do formulário de cartão continua sendo a do Brick oficial, para conservar a tokenização e o limite de parcelas do catálogo. O seletor funcional de modalidade normal/expressa permanece no checkout, enquanto a referência original o apresenta na cesta. Não foi acrescentado um botão de login Google sem configurar e homologar esse provedor. Essas diferenças são explícitas: esta revisão reproduz a organização e a apresentação do checkout, mantendo as integrações existentes.
+
+As alterações desta revisão estão em `src/views/Checkout.vue`, `src/components/CheckoutPaymentDialog.vue`, `src/checkout-shopping.css`, na importação de estilos em `src/main.ts` e nos testes de interação. Os contratos de Supabase e os módulos de cálculo de cupom/pagamento não foram substituídos.

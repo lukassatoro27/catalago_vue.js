@@ -95,7 +95,7 @@ function fixture(responses={}){
       state.calls.push({name,payload:body});
       if(Object.hasOwn(responses,name)){
         const response=responses[name];
-        return {data:typeof response==='function'?response(body,state):response,error:null};
+        return {data:await (typeof response==='function'?response(body,state):response),error:null};
       }
       const data={
         'get-server-time':{now:SERVER_TIME},
@@ -103,6 +103,7 @@ function fixture(responses={}){
         'get-mp-public-key':{publicKey:'PUBLIC_KEY_LOCAL_TEST'},
         'generate-pix':pix,
         'process-payment':{status:'approved',payment_id:'card-test'},
+        'sync-ecommerce-cartinha':{success:true},
         'verify-mp-payment':{order_id:ORDER_ID,payment_status:'paid'}
       };
       if(name==='recover-checkout')return {data:++state.statusChecks===1
@@ -142,6 +143,7 @@ function sourceLoader(db){
     crypto:{randomUUID},setTimeout,clearTimeout,setInterval,clearInterval,fetch:globalThis.fetch
   });
   function load(filename){
+    if(filename.endsWith('.css'))return {};
     if(filename.endsWith('/lib/supabase.ts'))return {db:()=>db};
     // Decorative store chrome is outside the payment interaction under test.
     if(/\/components\/Store(?:Header|Footer)\.vue$/.test(filename))return {__esModule:true,default:{render:()=>null}};
@@ -172,21 +174,30 @@ function sourceLoader(db){
 }
 
 async function flush(){for(let i=0;i<8;i++){await Vue.nextTick();await new Promise(resolve=>setImmediate(resolve));}}
-const text=()=>document.body.textContent.replace(/\s+/g,' ').trim();
-const button=(label)=>[...document.querySelectorAll('button')].find(node=>label.test(node.textContent.trim()));
+const visible=node=>Boolean(node)&&!node.closest('[hidden],dialog:not([open])');
+const text=()=>{
+  const copy=document.body.cloneNode(true);
+  copy.querySelectorAll('[hidden],dialog:not([open])').forEach(node=>node.remove());
+  return copy.textContent.replace(/\s+/g,' ').trim();
+};
+const button=label=>[...document.querySelectorAll('button')].find(node=>visible(node)&&label.test((node.getAttribute('aria-label')||node.textContent).trim()));
 async function click(label){
   const element=button(label);assert.ok(element,`Button missing: ${label}. DOM: ${text()}`);
   assert.equal(element.matches(':disabled'),false,`Button disabled: ${label}`);
   element.click();await flush();
 }
-async function fill(label,value){
-  const caption=[...document.querySelectorAll('label')].find(node=>node.textContent.trim().startsWith(label));
-  const element=caption?.control||caption?.querySelector('input,select,textarea');
-  assert.ok(element,`Field missing: ${label}`);element.value=value;
+async function fill(label,value,{blur=false}={}){
+  const caption=[...document.querySelectorAll('label')].find(node=>visible(node)&&node.textContent.trim().startsWith(label));
+  const element=document.getElementById(label)||caption?.control||caption?.querySelector('input,select,textarea');
+  assert.ok(element,`Field missing: ${label}`);assert.ok(visible(element),`Field hidden: ${label}`);
+  assert.equal(element.matches(':disabled'),false,`Field disabled: ${label}`);element.value=value;
   element.dispatchEvent(new dom.window.Event(element.tagName==='SELECT'?'change':'input',{bubbles:true}));await flush();
+  if(blur){element.dispatchEvent(new dom.window.Event('blur'));await flush();}
 }
-async function mount(t,{serverMismatch=false,responses={},cart=null}={}){
+async function mount(t,{serverMismatch=false,responses={},cart=null,mobile=false}={}){
   dom.window.localStorage.clear();
+  Object.defineProperty(dom.window,'innerWidth',{configurable:true,value:mobile?390:1280});
+  dom.window.matchMedia=query=>({media:query,matches:mobile&&query==='(max-width: 767px)',addEventListener(){},removeEventListener(){}});
   if(cart)dom.window.localStorage.setItem('catalogo_sdf_cart',JSON.stringify(cart));
   const {state,db}=fixture(responses);state.serverMismatch=serverMismatch;
   const load=sourceLoader(db);
@@ -205,32 +216,37 @@ async function mount(t,{serverMismatch=false,responses={},cart=null}={}){
   const errors=[];app.config.errorHandler=error=>errors.push(error);
   app.use(router);app.mount('#app');await flush();
   t.after(async()=>{app.unmount();await flush();document.body.replaceChildren();assert.equal(errors.length,0,errors[0]?.stack);});
-  assert.match(text(),/1\. Entrega e cartinha/);
+  assert.match(text(),mobile?/Sua cartinha/:/Finalizar Compra/);
+  assert.equal(document.querySelector('dialog').open,false);
   assert.equal(button(/Consultar situação/),undefined);
   assert.equal(state.calls.filter(call=>call.name==='get-server-time').length,1);
   for(const table of ['system_settings','express_delivery_settings','profiles'])assert.ok(state.queries.some(query=>query.table===table));
   return state;
 }
 
-async function deliveryAndDate({express=false}={}){
-  await fill('Nome de quem recebe','Destinatário de Teste');
-  await fill('Telefone de quem recebe','19999990000');
-  await fill('CEP','13000000');await click(/^Validar CEP$/);await fill('Número','123');
-  await click(/^Continuar/);assert.match(text(),/2\. Data e período/);
-  await fill('Data de entrega',FUTURE_DATE);await fill('Período disponível','period-test');
+async function deliveryAddress(){
+  await fill('recipientName','Destinatário de Teste');
+  await fill('recipientPhone','19999990000');
+  await fill('zipCode','13000000',{blur:true});await fill('number','123');
+}
+async function chooseDelivery({express=false}={}){
+  await fill('deliveryDate',FUTURE_DATE);
+  const period=document.querySelector('input[name="deliveryPeriod"][value="period-test"]');
+  assert.ok(period);assert.ok(visible(period));period.click();await flush();
   if(express){
-    const label=[...document.querySelectorAll('label')].find(node=>node.textContent.trim().startsWith('Entrega expressa'));
+    const label=[...document.querySelectorAll('label')].find(node=>visible(node)&&node.textContent.trim().startsWith('Entrega expressa'));
     assert.ok(label);label.querySelector('input[type="radio"]').click();await flush();
   }
-  await click(/^Continuar/);
+}
+async function deliveryAndDate(options={}){
+  await deliveryAddress();await chooseDelivery(options);
 }
 async function buyerDetails(cpf='12345678909'){
-  await fill('Nome completo','Comprador de Teste');await fill('Telefone','19999990001');
-  await fill('Email','comprador@example.test');await fill('CPF',cpf);await click(/^Continuar/);
+  await fill('buyerName','Comprador de Teste');await fill('buyerPhone','19999990001');
+  await fill('email','comprador@example.test');await fill('cpf',cpf);
 }
 async function reviewWithCoupon(state){
   await deliveryAndDate();await buyerDetails();
-  assert.match(text(),/4\. Revisão do pedido/);
   await fill('Tem um cupom de desconto?','promo90');await click(/^Aplicar$/);
   assert.match(document.querySelector('.catalog-coupon-applied').textContent,/PROMO90/);
   assert.match(document.querySelector('.checkout-total').textContent,/110,00/);
@@ -239,22 +255,22 @@ async function reviewWithCoupon(state){
 }
 
 test('DOM: delivery, buyer, capped coupon and Pix pending → approved',async t=>{
-  const state=await mount(t);await reviewWithCoupon(state);await click(/^Confirmar e ir para pagamento/);
-  assert.match(text(),/5\. Escolha como pagar/);assert.equal(button(/Consultar situação/),undefined);
+  const state=await mount(t);await reviewWithCoupon(state);await click(/^Ir para Pagamento$/);
+  assert.equal(document.querySelector('dialog').open,true);assert.match(text(),/Finalizar Pagamento/);assert.equal(button(/Consultar situação/),undefined);
   const created=state.calls.find(call=>call.name==='create_order').payload;
   assert.equal(created.p_user_id,null);assert.equal(created.p_total_amount,110);
   assert.equal(created.p_metadata.coupon_code,'PROMO90');assert.equal(created.p_metadata.discount_amount,10);
   assert.equal(created.p_metadata.subtotal,100);assert.equal(created.p_metadata.shipping_cost,20);
   assert.equal(created.p_seller_id,'seller-test');
   assert.equal(state.calls.filter(call=>call.name==='get-server-time').length,2);
-  await click(/^Gerar Pix/);
+  await click(/^Gerar QR Code PIX$/);
   assert.match(text(),/Aguardando a confirmação/);assert.doesNotMatch(text(),/Pagamento confirmado!/);
-  assert.equal(document.querySelector('.pix-result textarea').value,'000201LOCAL_TEST_ONLY');
-  assert.equal(button(/^Cartão de crédito$/).disabled,true);
+  assert.equal(document.querySelector('#checkout-pix-code').value,'000201LOCAL_TEST_ONLY');
+  assert.equal(button(/^Cartão de Crédito$/).disabled,true);
   assert.equal(state.calls.find(call=>call.name==='generate-pix').payload.amount,110);
   await click(/^Consultar situação/);assert.doesNotMatch(text(),/Pagamento confirmado!/);
   await click(/^Consultar situação/);assert.match(text(),/Pagamento confirmado! Seu pedido foi recebido/);
-  assert.equal(button(/Consultar situação/),undefined);assert.equal(button(/^Gerar Pix/),undefined);
+  assert.equal(button(/Consultar situação/),undefined);assert.equal(button(/^Gerar QR Code PIX$/),undefined);
   assert.equal(state.calls.filter(call=>call.name==='generate-pix').length,1);
   const recoveries=state.calls.filter(call=>call.name==='recover-checkout');assert.equal(recoveries.length,2);
   for(const call of recoveries){assert.equal(call.payload.resumeToken,'local-resume-test');assert.equal(call.payload.orderId,ORDER_ID);}
@@ -264,18 +280,18 @@ test('DOM: delivery, buyer, capped coupon and Pix pending → approved',async t=
 });
 
 test('DOM: divergent server total blocks payment and a duplicate order',async t=>{
-  const state=await mount(t,{serverMismatch:true});await reviewWithCoupon(state);await click(/^Confirmar e ir para pagamento/);
+  const state=await mount(t,{serverMismatch:true});await reviewWithCoupon(state);await click(/^Ir para Pagamento$/);
   assert.match(document.querySelector('[role="alert"]').textContent,/pagamento está bloqueado/i);
-  assert.equal(button(/^Gerar Pix/),undefined);assert.equal(button(/^Cartão de crédito$/),undefined);
-  const confirm=button(/^Confirmar e ir para pagamento/);assert.equal(confirm.disabled,true);confirm.click();await flush();
+  assert.equal(button(/^Gerar QR Code PIX$/),undefined);assert.equal(button(/^Cartão de Crédito$/),undefined);
+  const confirm=button(/^Retomar pagamento$/);assert.equal(confirm.disabled,true);confirm.click();await flush();
   assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
   assert.equal(state.calls.filter(call=>['generate-pix','process-payment'].includes(call.name)).length,0);
 });
 
 test('DOM: real CardPayment Brick forwards issuer, uses confirmed total and verifies the order',async t=>{
   const state=await mount(t,{responses:{'process-payment':{status:'pending',payment_id:'card-test'}}});
-  await reviewWithCoupon(state);await click(/^Confirmar e ir para pagamento/);
-  await click(/^Cartão de crédito$/);assert.equal(state.sdk.length,1);
+  await reviewWithCoupon(state);await click(/^Ir para Pagamento$/);
+  await click(/^Cartão de Crédito$/);assert.equal(state.sdk.length,1);
   assert.equal(state.sdk[0].settings.initialization.amount,110);
   assert.equal(state.sdk[0].settings.initialization.payer.email,'comprador@example.test');
   const paymentMethods=state.sdk[0].settings.customization.paymentMethods;
@@ -301,14 +317,14 @@ test('DOM: explicit payment_created=false removes an old Pix and unlocks payment
   const state=await mount(t,{responses:{
     'recover-checkout':{error:'PAYMENT_NOT_CREATED',message:'Nenhuma cobrança foi criada.',payment_created:false}
   }});
-  await reviewWithCoupon(state);await click(/^Confirmar e ir para pagamento/);await click(/^Gerar Pix/);
-  assert.ok(document.querySelector('.pix-result textarea'));
-  assert.equal(button(/^Cartão de crédito$/).disabled,true);
+  await reviewWithCoupon(state);await click(/^Ir para Pagamento$/);await click(/^Gerar QR Code PIX$/);
+  assert.ok(document.querySelector('#checkout-pix-code'));
+  assert.equal(button(/^Cartão de Crédito$/).disabled,true);
   await click(/^Consultar situação/);
   assert.equal(document.querySelector('.pix-result'),null);
-  assert.equal(button(/^Gerar Pix/).disabled,false);
-  assert.equal(button(/^Cartão de crédito$/).disabled,false);
-  assert.equal(button(/^Pix · QR Code$/).disabled,false);
+  assert.equal(button(/^Gerar QR Code PIX$/).disabled,false);
+  assert.equal(button(/^Cartão de Crédito$/).disabled,false);
+  assert.equal(button(/^PIX$/).disabled,false);
   assert.equal(button(/Consultar situação/),undefined);
   assert.match(text(),/O serviço confirmou que nenhuma cobrança foi criada/);
   assert.equal(state.calls.filter(call=>call.name==='generate-pix').length,1);
@@ -322,19 +338,19 @@ test('DOM: elapsed Pix stays locked despite can_regenerate and backend cancellat
       ? {order_id:ORDER_ID,paid:false,payment_status:'pending',pix_expired:true,can_regenerate:true,pix:null}
       : {order_id:ORDER_ID,paid:false,order_status:'cancelled',payment_status:'cancelled',cancelled:true}
   }});
-  await reviewWithCoupon(state);await click(/^Confirmar e ir para pagamento/);await click(/^Gerar Pix/);
+  await reviewWithCoupon(state);await click(/^Ir para Pagamento$/);await click(/^Gerar QR Code PIX$/);
   assert.equal(document.querySelector('.pix-result'),null);
   assert.match(text(),/O prazo informado para este Pix terminou/);
-  assert.equal(button(/^Gerar Pix/).disabled,true);
-  assert.equal(button(/^Cartão de crédito$/).disabled,true);
-  assert.equal(button(/^Pix · QR Code$/).disabled,true);
+  assert.equal(button(/^Gerar QR Code PIX$/),undefined);
+  assert.equal(button(/^Cartão de Crédito$/).disabled,true);
+  assert.equal(button(/^PIX$/).disabled,true);
   await click(/^Consultar situação/);
-  assert.equal(button(/^Gerar Pix/).disabled,true);
-  assert.equal(button(/^Cartão de crédito$/).disabled,true);
+  assert.equal(button(/^Gerar QR Code PIX$/),undefined);
+  assert.equal(button(/^Cartão de Crédito$/).disabled,true);
   await click(/^Consultar situação/);
   assert.match(text(),/Este pedido foi cancelado/);
-  assert.equal(button(/^Gerar Pix/),undefined);
-  assert.equal(button(/^Cartão de crédito$/),undefined);
+  assert.equal(button(/^Gerar QR Code PIX$/),undefined);
+  assert.equal(button(/^Cartão de Crédito$/),undefined);
   assert.equal(button(/Consultar situação/),undefined);
   assert.equal(document.querySelector('.pix-result'),null);
   assert.equal(state.calls.filter(call=>call.name==='generate-pix').length,1);
@@ -342,15 +358,13 @@ test('DOM: elapsed Pix stays locked despite can_regenerate and backend cancellat
 });
 
 test('DOM: cart checkout keeps two products and quantities with one normal freight',async t=>{
-  const state=await mount(t,{cart:[{id:PRODUCT_ID,quantity:1},{id:SECOND_PRODUCT_ID,quantity:3}]});
-  assert.equal(document.querySelectorAll('.shopping-summary-item').length,2);
-  assert.match(document.querySelector('.back').textContent,/Voltar à cesta/);
-  const quantity=document.getElementById(`checkout-qty-${PRODUCT_ID}`);
-  quantity.value='2';quantity.dispatchEvent(new dom.window.Event('change',{bubbles:true}));await flush();
+  const state=await mount(t,{cart:[{id:PRODUCT_ID,quantity:2},{id:SECOND_PRODUCT_ID,quantity:3}]});
+  assert.match(document.querySelector('.shopping-checkout-back').textContent,/Voltar à cesta/);
+  assert.equal(document.querySelector('.shopping-summary-edit').getAttribute('href'),'/carrinho');
   assert.deepEqual(JSON.parse(dom.window.localStorage.getItem('catalogo_sdf_cart')),[{id:PRODUCT_ID,quantity:2},{id:SECOND_PRODUCT_ID,quantity:3}]);
   await deliveryAndDate();await buyerDetails();
   assert.match(document.querySelector('.checkout-total').textContent,/370,00/);
-  await click(/^Confirmar e ir para pagamento/);
+  await click(/^Ir para Pagamento$/);
   const created=state.calls.find(call=>call.name==='create_order').payload;
   assert.equal(created.p_items.length,2);
   assert.equal(created.p_items[0].product_id,PRODUCT_ID);assert.equal(created.p_items[0].quantity,2);
@@ -360,7 +374,7 @@ test('DOM: cart checkout keeps two products and quantities with one normal freig
   assert.equal(created.p_metadata.shipping_type,'business-days');assert.equal(created.p_delivery_type,'standard');
   assert.equal(created.p_metadata.coupon_code,null);assert.equal(created.p_metadata.discount_amount,0);
   assert.equal(created.p_total_amount,370);
-  await click(/^Gerar Pix/);await click(/^Consultar situação/);await click(/^Consultar situação/);
+  await click(/^Gerar QR Code PIX$/);await click(/^Consultar situação/);await click(/^Consultar situação/);
   assert.match(text(),/Pagamento confirmado!/);
   assert.deepEqual(JSON.parse(dom.window.localStorage.getItem('catalogo_sdf_cart')),[]);
 });
@@ -369,7 +383,7 @@ test('DOM: express replaces normal freight for the entire cart and subtotal excl
   const state=await mount(t,{cart:[{id:PRODUCT_ID,quantity:2},{id:SECOND_PRODUCT_ID,quantity:3}]});
   await deliveryAndDate({express:true});await buyerDetails();
   assert.match(document.querySelector('.checkout-total').textContent,/385,00/);
-  await click(/^Confirmar e ir para pagamento/);
+  await click(/^Ir para Pagamento$/);
   const created=state.calls.find(call=>call.name==='create_order').payload;
   assert.equal(created.p_metadata.subtotal,350);
   assert.equal(created.p_metadata.shipping_cost,35);assert.equal(created.p_metadata.express_shipping_cost,35);
@@ -379,11 +393,132 @@ test('DOM: express replaces normal freight for the entire cart and subtotal excl
   assert.equal(state.calls.some(call=>['generate-pix','process-payment'].includes(call.name)),false);
 });
 
-test('DOM: invalid CPF blocks review and never creates an order or payment',async t=>{
+test('DOM: invalid CPF blocks payment and never creates an order or charge',async t=>{
   const state=await mount(t);await deliveryAndDate();await buyerDetails('12345678900');
-  assert.match(text(),/3\. Dados do comprador/);assert.doesNotMatch(text(),/4\. Revisão do pedido/);
-  assert.match(document.querySelector('[role="alert"]').textContent,/Confira nome, email, CPF e telefone/);
-  assert.equal(button(/^Confirmar e ir para pagamento/),undefined);
+  await click(/^Ir para Pagamento$/);
+  assert.match(document.querySelector('[role="alert"]').textContent,/CPF.*Informe um CPF válido/);
+  assert.equal(document.getElementById('cpf').getAttribute('aria-invalid'),'true');
+  assert.equal(document.querySelector('dialog').open,false);
   assert.equal(button(/Consultar situação/),undefined);
   assert.equal(state.calls.some(call=>['create_order','generate-pix','process-payment'].includes(call.name)),false);
+});
+
+test('DOM: closing and reopening the payment dialog preserves the order and pending Pix',async t=>{
+  const state=await mount(t);await reviewWithCoupon(state);await click(/^Ir para Pagamento$/);
+  const dialog=document.querySelector('dialog');assert.equal(dialog.open,true);
+  await click(/^Fechar pagamento$/);assert.equal(dialog.open,false);
+  assert.equal(button(/^Gerar QR Code PIX$/),undefined);
+  await click(/^Retomar pagamento$/);assert.equal(dialog.open,true);
+  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(state.calls.filter(call=>call.name==='generate-pix').length,0);
+  await click(/^Gerar QR Code PIX$/);
+  const pixCode=document.getElementById('checkout-pix-code').value;
+  await click(/^Fechar pagamento$/);assert.equal(dialog.open,false);
+  assert.equal(button(/Consultar situação/),undefined);
+  await click(/^Retomar pagamento$/);assert.equal(dialog.open,true);
+  assert.equal(document.getElementById('checkout-pix-code').value,pixCode);
+  assert.equal(button(/^Cartão de Crédito$/).disabled,true);
+  assert.ok(button(/Consultar situação/));
+  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(state.calls.filter(call=>call.name==='generate-pix').length,1);
+  assert.equal(state.calls.some(call=>call.name==='process-payment'),false);
+});
+
+test('DOM: desktop validates buyer, address and delivery together before creating the order',async t=>{
+  const state=await mount(t);
+  for(const id of ['buyerName','recipientName','deliveryDate','cartinha'])assert.ok(visible(document.getElementById(id)));
+  assert.equal(document.getElementById('deliveryDate').disabled,true);
+  await click(/^Ir para Pagamento$/);
+  for(const id of ['buyerName','email','cpf','buyerPhone','recipientName','recipientPhone','zipCode','street','number','neighborhood','deliveryDate']){
+    assert.equal(document.getElementById(id).getAttribute('aria-invalid'),'true',`${id} must be validated`);
+  }
+  assert.match(text(),/Período de Entrega: Este campo é obrigatório/);
+  assert.equal(document.activeElement.id,'buyerName');
+  assert.equal(state.calls.some(call=>call.name==='create_order'),false);
+  await buyerDetails();await deliveryAddress();await click(/^Ir para Pagamento$/);
+  assert.equal(state.calls.some(call=>call.name==='create_order'),false);
+  assert.equal(document.getElementById('deliveryDate').getAttribute('aria-invalid'),'true');
+  await chooseDelivery();await click(/^Ir para Pagamento$/);
+  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(document.querySelector('dialog').open,true);
+});
+
+test('DOM: mobile follows five steps and submits the edited address with the preserved message',async t=>{
+  const state=await mount(t,{mobile:true});
+  const step=number=>assert.equal(document.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'),String(number));
+  step(1);assert.ok(visible(document.getElementById('cartinha')));
+  assert.equal(visible(document.getElementById('buyerName')),false);
+  await fill('cartinha','Mensagem de teste preservada.');await click(/^Continuar para entrega$/);
+  step(2);await deliveryAddress();await click(/^Continuar$/);
+  step(3);await chooseDelivery();await click(/^Continuar para seus dados$/);
+  step(4);await buyerDetails();await click(/^Revisar pedido$/);
+  step(5);assert.equal(visible(document.getElementById('number')),false);
+  assert.match(text(),/Mensagem de teste preservada/);assert.match(text(),/Rua de Teste, 123/);
+  await click(/^Editar endereço de entrega$/);step(2);
+  await fill('number','456');await click(/^Continuar$/);step(3);
+  assert.equal(document.getElementById('deliveryDate').value,FUTURE_DATE);
+  assert.equal(document.querySelector('input[name="deliveryPeriod"]:checked').value,'period-test');
+  await click(/^Continuar para seus dados$/);step(4);
+  assert.equal(document.getElementById('buyerName').value,'Comprador de Teste');
+  await click(/^Revisar pedido$/);step(5);
+  assert.match(text(),/Rua de Teste, 456/);
+  await click(/^Ir para Pagamento$/);
+  assert.equal(document.querySelector('dialog').open,true);step(5);
+  const created=state.calls.find(call=>call.name==='create_order').payload;
+  assert.equal(created.p_delivery_address.number,'456');
+  assert.equal(created.p_metadata.cartinha,'Mensagem de teste preservada.');
+  assert.equal(created.p_metadata.cpf,'12345678909');
+  assert.equal(created.p_total_amount,120);
+  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(state.calls.some(call=>['generate-pix','process-payment'].includes(call.name)),false);
+});
+
+test('DOM: a delayed response for an old CEP cannot unlock the current delivery date',async t=>{
+  const pending=new Map();
+  const state=await mount(t,{responses:{'validate-delivery-cep':({cep})=>new Promise(resolve=>pending.set(cep,resolve))}});
+  await fill('zipCode','13000000',{blur:true});
+  assert.ok(pending.has('13000000'));assert.equal(document.getElementById('deliveryDate').disabled,true);
+  await fill('zipCode','14000000',{blur:true});
+  assert.ok(pending.has('14000000'));
+  pending.get('13000000')({valid:true,served:true,shippingCost:20,expressPrice:35,city:'Campinas',state:'SP',street:'Rua anterior',neighborhood:'Bairro anterior'});
+  await flush();
+  assert.equal(document.getElementById('zipCode').value,'14000-000');
+  assert.equal(document.getElementById('deliveryDate').disabled,true);
+  assert.equal(document.getElementById('zipCode').getAttribute('aria-busy'),'true');
+  assert.equal(document.getElementById('street').value,'');
+  assert.match(document.querySelector('.shopping-summary-shipping').textContent,/A calcular/);
+  assert.doesNotMatch(text(),/cidade atendida\. Frete calculado/);
+  pending.get('14000000')({valid:true,served:true,shippingCost:25,expressPrice:40,city:'Valinhos',state:'SP',street:'Rua atual',neighborhood:'Bairro atual'});
+  await flush();
+  assert.equal(document.getElementById('deliveryDate').disabled,false);
+  assert.equal(document.getElementById('street').value,'Rua atual');
+  assert.match(text(),/Valinhos\/SP/);
+  assert.match(document.querySelector('.shopping-summary-shipping').textContent,/25,00/);
+  assert.equal(state.calls.filter(call=>call.name==='validate-delivery-cep').length,2);
+  assert.equal(state.calls.some(call=>call.name==='create_order'),false);
+});
+
+test('DOM: a late card callback cannot charge a closed dialog and reopening reuses the order',async t=>{
+  const state=await mount(t);await reviewWithCoupon(state);await click(/^Ir para Pagamento$/);
+  await click(/^Cartão de Crédito$/);assert.equal(state.sdk.length,1);
+  const lateSubmit=state.sdk[0].settings.callbacks.onSubmit;
+  await click(/^Fechar pagamento$/);
+  assert.equal(document.querySelector('dialog').open,false);
+  await assert.rejects(()=>lateSubmit({
+    token:'late-card-token-local-test',payment_method_id:'visa',issuer_id:1234,installments:2,
+    payer:{email:'comprador@example.test',identification:{type:'CPF',number:'12345678909'}}
+  }),/Aguarde|Abra a janela de pagamento/);
+  await flush();
+  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(state.calls.filter(call=>call.name==='process-payment').length,0);
+  await click(/^Retomar pagamento$/);
+  assert.equal(document.querySelector('dialog').open,true);
+  assert.equal(state.sdk.length,1);
+  await click(/^Pagar cartão simulado$/);await state.submission;await flush();
+  assert.match(text(),/Pagamento confirmado!/);
+  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  const charges=state.calls.filter(call=>call.name==='process-payment');
+  assert.equal(charges.length,1);assert.equal(charges[0].payload.orderId,ORDER_ID);
+  assert.equal(charges[0].payload.token,'card-token-local-test');
+  assert.equal(state.calls.some(call=>call.name==='generate-pix'),false);
 });

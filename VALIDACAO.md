@@ -6,14 +6,14 @@ Revisão concluída em 09/12/2026. Este relatório descreve a validação da có
 
 | Verificação | Resultado |
 | --- | --- |
-| `npm test` | **66 testes aprovados; nenhuma falha, cancelamento ou teste ignorado.** |
+| `npm test` | **71 testes aprovados; nenhuma falha, cancelamento ou teste ignorado.** |
 | `npm run build` | **Aprovado:** verificação TypeScript com `vue-tsc --noEmit` e compilação Vite. |
 | Ambiente | Node.js 24.22.3; Vite 7.3.8; dependências fixadas no `package-lock.json`. |
-| Compilação | 1.659 módulos; JavaScript de aproximadamente 450 kB e CSS de 53,6 kB, antes da compressão. |
+| Compilação | 1.662 módulos; JavaScript de aproximadamente 469,6 kB e CSS de 75,9 kB, antes da compressão. |
 
 ## Fluxo de compra testado
 
-Oito cenários montam os componentes Vue reais de checkout e cartão em DOM simulado (jsdom), com Supabase e SDK do Mercado Pago simulados. O acesso à rede é proibido nesses testes.
+Treze cenários montam os componentes Vue reais de checkout, diálogo de pagamento e cartão em DOM simulado (jsdom), com Supabase e SDK do Mercado Pago simulados. O acesso à rede é proibido nesses testes.
 
 1. Entrega, CEP, data e comprador; aplicação de cupom com teto; criação do pedido; Pix pendente e posterior confirmação de pagamento.
 2. Total do servidor diferente do apresentado: bloqueia pagamento e impede repetir a criação do pedido nessa mesma tela depois de receber seu identificador.
@@ -22,7 +22,12 @@ Oito cenários montam os componentes Vue reais de checkout e cartão em DOM simu
 5. Pix com prazo ultrapassado: oculta o código e mantém o pedido bloqueado mesmo quando a recuperação retorna `can_regenerate`. Um cancelamento confirmado encerra o pedido nessa tela.
 6. Cesta com dois produtos e quantidades diferentes: subtotal de R$ 350,00 e um único frete normal de R$ 20,00, total de R$ 370,00. A cesta é descontada somente após confirmação de pagamento.
 7. Cesta com entrega expressa: R$ 35,00 substituem o frete normal de R$ 20,00, total de R$ 385,00. O campo `subtotal` permanece R$ 350,00, sem frete.
-8. CPF inválido: bloqueia o avanço e não cria pedido nem pagamento.
+8. CPF inválido: bloqueia a criação do pedido e o pagamento.
+9. Fechar e reabrir o modal antes e depois de gerar Pix: preserva pedido e código, com uma única criação de pedido e uma geração de Pix.
+10. Desktop incompleto: valida comprador, endereço e agenda juntos, mantém o modal fechado e foca o primeiro campo inválido.
+11. Celular: percorre as cinco etapas, edita o endereço na revisão e preserva cartinha, comprador e agenda. O pedido recebe o endereço atualizado.
+12. CEP atrasado: uma resposta para o CEP anterior não altera cidade/frete nem libera a data do CEP atual.
+13. Callback tardio do cartão: uma submissão recebida com a janela fechada é recusada sem iniciar cobrança; após reabrir, o mesmo pedido pode ser pago pela ação do cliente.
 
 Os demais testes cobrem cálculo e arredondamento de cupons, limites e validade, compatibilidade das colunas de `coupons`, respostas Pix, divergência de total/desconto, erros HTTP, carregamento do SDK, agenda em São Paulo, pausas de venda, suspensão da expressa e recuperação do Pix vinculada ao pedido correto.
 
@@ -30,7 +35,7 @@ Os demais testes cobrem cálculo e arredondamento de cupons, limites e validade,
 
 O visual foi adaptado a partir do código `shopping_finallllll.zip`, cuja referência salva é de 19/11/2026. O site público Shopping de Flores também foi aberto para conferir cabeçalho, cores, navegação, banner e disposição dos produtos. Banners e produtos da versão entregue vêm das tabelas atuais configuradas no Supabase.
 
-A prévia local da versão alterada não pôde ser aberta no navegador remoto: o endereço local recusou a conexão. Portanto, **não foi concluída uma inspeção visual da versão entregue no navegador**, nem uma conferência visual de todos os tamanhos de tela. Compilação e testes DOM passaram; a aparência final deve ser conferida na homologação com os dados reais e no celular.
+A conexão do navegador remoto com a prévia local recusou acesso na revisão anterior; esta versão não foi inspecionada visualmente nesse navegador. Portanto, **não foi concluída uma inspeção visual da versão entregue no navegador**, nem uma conferência visual de todos os tamanhos de tela. Compilação e testes DOM passaram; a aparência final deve ser conferida na homologação com os dados reais e no celular.
 
 ## Cupom PROMO90
 
@@ -51,6 +56,6 @@ O frontend confere o total e o desconto retornados por `create_order`. Essa conf
 
 ## Conteúdo do pacote
 
-Fontes Vue, testes, lockfile, exemplo de configuração pública, guias, diagnóstico somente de leitura e arquivos Supabase recebidos para referência. Não inclui `node_modules`, build configurado, arquivo de ambiente privado, dados de clientes ou banco do backup funerário. A prévia isolada com produtos ilustrativos também fica fora da entrega.
+Fontes Vue, testes, lockfile, exemplo de configuração pública, guias, diagnóstico somente de leitura e arquivos Supabase recebidos para referência. Não inclui `node_modules`, build configurado, arquivo de ambiente privado, dados de clientes ou banco do backup funerário. A prévia HTML demonstrativa é entregue separadamente. Seus dados e serviços simulados não integram o ZIP de produção.
 
 Para instalar esta versão, configurar as variáveis públicas para o mesmo projeto Supabase da Shopping, executar `npm ci`, `npm test` e `npm run build` e publicar o frontend pelo processo habitual. Os arquivos SQL e funções recebidos não precisam ser executados ou republicados para essa adaptação visual.
