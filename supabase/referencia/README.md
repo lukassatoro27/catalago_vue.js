@@ -1,0 +1,1 @@
+Snapshot SQL recebido, preservado somente para comparação. Não integra as migrações desta entrega. A versão publicada de create_order precisa ser consultada antes de qualquer alteração. Os quatro arquivos idênticos recebidos foram consolidados nesta única cópia.

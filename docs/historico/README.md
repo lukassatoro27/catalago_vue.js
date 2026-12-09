@@ -1,0 +1,1 @@
+Documentos recebidos de versões anteriores, preservados para referência. Contêm instruções conflitantes e não representam o estado atual. A referência desta entrega é ../../DIAGNOSTICO-E-CORRECOES.md.

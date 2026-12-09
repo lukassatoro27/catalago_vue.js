@@ -1,64 +1,68 @@
-# Catálogo Vue 3 → produtos do e-commerce 2.0
+# Shopping de Flores — catálogo Vue com cesta e checkout
 
-## Integração com banco existente
+Esta versão mantém **Vue 3, Vite e o Supabase existente**, consultando os produtos de `public.produtos_novo`. A referência de aparência e regras é o projeto **Shopping**, recebido em `shopping_finallllll.zip`, snapshot de **19/11/2026**. A interface foi adaptada a partir de `referencia_shopping/fonte/apps/web`, especialmente `HomePage`, `Header`, `ProductCard`, `ProductPage`, `CheckoutPage` e seus auxiliares.
 
-Este projeto lê **diretamente** a tabela `public.produtos_novo` do Supabase do e-commerce Shopping de Flores. Não cria, altera, importa ou duplica produtos. Campos mapeados: `nome`, `descricao`, `preco`, `promo_preco`, `imagem`, `imagens_adicionais`, `categorias`, `ativo`, `slug`, `destaque_loja`.
+O backup funerário React/Express/PocketBase é outro sistema: não é a fonte desta versão e nenhum banco, cliente, pedido ou credencial dele foi importado.
 
-Categorias da vitrine são derivadas da coluna `categorias` (array) nos produtos ativos. O catálogo público obtém lotes de até 500 produtos por consulta. Página de produto pesquisa a tabela original por ID ou slug.
+## O que esta versão oferece
 
-As demais áreas do painel de catálogo continuam usando as tabelas independentes `digital_catalog_*` previstas no projeto anterior. **Não use o painel Vue para tentar editar os produtos do e-commerce 2.0**; a gestão desses produtos continua no gerenciador principal. As configurações, fretes e banners do catálogo são opcionais e não bloqueiam a vitrine quando não existem, mas podem aparecer sem dados. O carrinho atual gera mensagem de WhatsApp; não é o checkout do e-commerce.
+- Identidade Shopping: logo original, cabeçalho com busca, faixa de categorias, banners atuais de `site_banners`, carrosséis, cards, galeria e rodapé. As imagens dos produtos continuam vindo do catálogo existente.
+- Busca, categorias, ordenação, ofertas e carregamento de mais produtos. Os carrosséis usam `carrossel_categoria`, quando cadastrado; sem esse agrupamento, há uma apresentação por categorias disponíveis.
+- **Cesta com vários produtos**, quantidades, remoção, subtotal e revisão de disponibilidade. O navegador persiste somente IDs e quantidades da cesta; os produtos e preços são consultados novamente.
+- Checkout em cinco etapas: entrega, data/período, comprador, revisão e pagamento. Produtos, quantidades, preços e regras são conferidos novamente antes de criar o pedido.
+- Um frete por pedido: a entrega expressa **substitui** o frete normal. Não se soma frete por unidade ou por linha da cesta.
+- Cupons, Pix, cartão de crédito pelo Card Payment Brick e recuperação de um Pix autorizado neste navegador. Não há confirmação de pagamento baseada apenas na exibição de um QR Code.
 
-## Vercel — configurar para Production, Preview e Development conforme necessário
+O fluxo ativo aceita entrega `standard` ou `express`; **retirada não foi implementada neste checkout**. A adaptação não reproduz todos os módulos administrativos, PDV, assinaturas, favoritos ou personalizadores do projeto Shopping. Nos itens enviados ao pedido, `size`, `card` e `bouquet_composition` são `null`, e `addons` é uma lista vazia.
 
-Você pode usar estas variáveis em Project → Settings → Environment Variables:
+## Executar e compilar
 
-```env
-VITE_SUPABASE_URL=https://SEU-PROJETO.supabase.co
-VITE_SUPABASE_ANON_KEY=sb_publishable_SUA_CHAVE_PUBLICA
-```
-
-Pode-se usar `VITE_SUPABASE_PUBLISHABLE_KEY` em lugar de `VITE_SUPABASE_ANON_KEY`.
-
-**Compatibilidade nesta versão:** o `vite.config.ts` também reconhece as variáveis públicas já criadas pela integração Supabase da Vercel: `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, ou `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Não é necessário duplicá-las com prefixo `VITE_` se já estiverem presentes no ambiente do deploy. Após publicar a alteração no GitHub, faça **Redeploy**. As variáveis precisam estar disponíveis no ambiente Production (ou no ambiente do deploy). Não usar `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, JWT secret nem senha de PostgreSQL no frontend.
-
-## Preparar a leitura dos produtos
-
-O usuário público (`anon`) precisa ter permissão **SELECT** com RLS apenas nos produtos ativos. Consulte `supabase/LEIA-ANTES-PRODUTOS.sql`: é somente um modelo para revisão; NÃO execute sem verificar as políticas já existentes. Se houver erro 42501/permissão, solicite ao administrador do banco revisar grants e RLS. Não desative RLS para resolver.
-
-## Instalação
+Use Node.js **24.15 ou posterior na linha 24**, ou **22.22.2 ou posterior na linha 22**, conforme as dependências de testes do lockfile.
 
 ```bash
-npm install
-npm run build
+npm ci
 npm run dev
 ```
 
-Não executar `supabase/schema.sql` em banco já em produção sem análise: aquele SQL pertence ao catálogo isolado antigo e cria tabelas distintas. Nenhuma credencial real foi embutida no ZIP.
+```bash
+npm test
+npm run build
+npm run preview
+```
 
-## Validações
+`npm run build` executa TypeScript e gera `dist/`. Os cenários e o resultado final da validação estão em [VALIDACAO.md](./VALIDACAO.md); os testes usam respostas simuladas e não efetuam cobranças reais.
 
-1. Verificar se `produtos_novo` retorna produtos ativos com chave publicável.
-2. Conferir imagens já armazenadas no formato de URLs utilizado pelo e-commerce.
-3. Conferir preços, promoções, links e categorias.
-4. Testar detalhes por slug e UUID e verificar console/network para erros RLS.
-5. Validar se o catalogo Vue está apontando para o mesmo **Project URL** do e-commerce principal.
+### Configuração pública do frontend
 
-Integração elaborada a partir do código fornecido, sem acesso ao Supabase em produção. Não foi possível confirmar volume de registros, permissões ou conteúdo real do banco remotamente.
+Configure a URL do **mesmo Supabase usado pela Shopping** e uma chave pública de acesso:
 
+| Variável | Finalidade |
+|---|---|
+| `VITE_SUPABASE_URL` | URL HTTPS do projeto existente. |
+| `VITE_SUPABASE_ANON_KEY` **ou** `VITE_SUPABASE_PUBLISHABLE_KEY` | Chave pública do projeto. |
 
-## Compra e pagamento (integração segura)
+`vite.config.ts` também aceita os aliases públicos `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_ANON_KEY`. Não inclua token privado Mercado Pago, `service_role` ou credenciais de banco no frontend.
 
-Os botões **Comprar agora** no catálogo e na página do produto direcionam para a página do **mesmo produto** no e-commerce oficial `https://shoppingdeflores.com/produto/:slug-ou-id`. O fluxo oficial controla carrinho, CEP, frete, entrega, cupons, pedido e Mercado Pago; o catálogo não manipula tokens nem cria pagamentos. O cliente ainda precisa adicionar o produto à compra no site oficial.
+Para hospedar, use o build Vite e a pasta `dist/`; `vercel.json` já contém a reescrita das rotas da SPA. Variáveis Vite são incorporadas no build: uma mudança de configuração exige recompilar o frontend.
 
-Esta abordagem não embute o checkout no catálogo nem transfere automaticamente uma sacola entre domínios. Para checkout integral dentro do catálogo é necessária uma integração de backend dedicada e homologação das rotinas de pagamento e validações de frete e pedido.
+**A instalação desta versão é do frontend. Ela usa as funções já publicadas na Shopping; não exige executar SQL ou publicar as cópias de Edge Functions incluídas neste pacote.** Leia [supabase/README.md](./supabase/README.md) antes de usar qualquer arquivo dessa pasta.
 
-Ajustar o domínio no helper `purchaseUrl` em `src/lib/catalog.ts` caso o e-commerce oficial mude de endereço.
+## Rotas
 
+| Rota | Uso |
+|---|---|
+| `/`, `/catalogo`, `/produtos` | Vitrine e filtros. |
+| `/catalogo/produto/:slug`, `/produto/:slug` | Detalhes; o identificador também pode ser o ID. |
+| `/carrinho` | Cesta com vários produtos. |
+| `/checkout` | Compra dos itens da cesta. |
+| `/checkout/:id` | Compatibilidade com compra direta de um produto e sua quantidade. |
+| `/retomar-pagamento` | Recuperação do Pix salvo neste navegador, mediante token emitido pelo servidor. |
+| `/admin/catalogo/login`, `/admin/catalogo/:section?` | Painel legado do catálogo; mantém suas dependências e autorização próprias. |
 
-## Correção das requisições 404 (16/11/2026)
+## Dependências da Shopping
 
-A vitrine **não consulta mais** `digital_catalog_settings` nem `digital_catalog_banners`, pois essas tabelas não foram identificadas no banco do e-commerce. Usa conteúdos estáticos de fallback já presentes no projeto. Produtos continuam vindo de `public.produtos_novo`.
+O frontend lê `produtos_novo`, `site_banners`, `categories`, `categories_with_stats`, `delivery_periods`, `coupons`, `system_settings`, `express_delivery_settings` e o ID de vendedor em `profiles`. `orders` é consultada como alternativa somente quando `create_order` não devolver total e metadados suficientes. O painel legado usa `digital_catalog_*` e não substitui o gerenciador principal da Shopping.
 
-Na seção Fretes do administrador legado, a chamada a `fretes_cidades` foi bloqueada; a tela informa que o frete deve ser administrado no e-commerce principal. Outras seções antigas de administração (`digital_catalog_products`, `digital_catalog_admins`, `digital_catalog_categories` etc.) ainda dependem das tabelas correspondentes e não foram migradas. O catálogo público não depende delas. Não execute `supabase/schema.sql` no banco de produção sem revisão da estrutura e políticas existentes.
+As operações de compra são a RPC **`create_order`** e as Edge Functions **`validate-delivery-cep`**, **`validate-first-purchase`**, **`get-server-time`**, **`get-mp-public-key`**, **`generate-pix`**, **`process-payment`**, **`verify-mp-payment`**, **`recover-checkout`** e **`sync-ecommerce-cartinha`**. Os corpos das chamadas, regras de cupom/entrega e limites estão em [DIAGNOSTICO-E-CORRECOES.md](./DIAGNOSTICO-E-CORRECOES.md).
 
-O código de erro `PGRST205` significa que a tabela/relação solicitada não está presente no schema cache do PostgREST. Não é solucionado por mudar a chave pública ou liberar RLS. Caso persista uma chamada a `fretes_cidades`, confira se o navegador está em um deploy novo e se não há outra implementação efetuando a requisição.
+Não houve alteração remota de dados, migração, publicação do site/Edge Functions ou pagamento real nesta entrega. Build e testes locais não homologam o Supabase, as políticas de acesso, os webhooks ou a conta Mercado Pago publicados. Os documentos em `docs/historico/` pertencem a versões anteriores e não substituem as instruções atuais.

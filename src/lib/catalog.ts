@@ -1,5 +1,5 @@
 import {db} from './supabase';
-export type Product={id:string;nome:string;slug:string;descricao:string;categoria:string;categorias?:string[];categoria_id:string|null;preco:number;preco_promocional:number|null;imagem_url:string;imagem_2_url:string;imagem_3_url:string;ativo:boolean;destaque:boolean;instagram_destaque:boolean;ordem:number};
+export type Product={id:string;nome:string;slug:string;descricao:string;categoria:string;categorias?:string[];categoria_id:string|null;preco:number;preco_promocional:number|null;imagem_url:string;imagem_2_url:string;imagem_3_url:string;ativo:boolean;destaque:boolean;instagram_destaque:boolean;ordem:number;estoque?:number|null;max_installments?:number|null;carrossel_categoria?:string;mais_vendido?:boolean;novidade?:boolean};
 export type Category={id:string;nome:string;slug:string;imagem_url:string;ativo:boolean;ordem:number};
 export type Settings={id:string;whatsapp_vendas:string;nome_empresa:string;nome_equipe:string;instagram:string;logo_url:string;texto_topo:string;texto_secundario:string;texto_whatsapp:string;entrega_expressa:boolean;ativo:boolean};
 export type Frete={id:string;cidade:string;custo:number;custo_expresso:number;estrategia:string;status:string};
@@ -28,6 +28,8 @@ export type EcommerceProductRow = {
   preco: number|string; promo_preco?: number|string|null; imagem?: string|null;
   imagens_adicionais?: unknown; categorias?: unknown; ativo?: boolean|null;
   destaque_loja?: boolean|null; created_at?: string|null;
+  estoque?:number|string|null; max_installments?:number|string|null;
+  carrossel_categoria?:string|null; mais_vendido?:boolean|null; novidade?:boolean|null;
 };
 export function normalizeEcommerceProduct(row: EcommerceProductRow): Product {
   const cats = Array.isArray(row.categorias) ? row.categorias.filter((v):v is string=>typeof v==='string') : [];
@@ -38,13 +40,16 @@ export function normalizeEcommerceProduct(row: EcommerceProductRow): Product {
     preco:Number(row.preco)||0,
     preco_promocional: row.promo_preco==null?null:Number(row.promo_preco),
     imagem_url: row.imagem||'', imagem_2_url:extra[0]||'', imagem_3_url:extra[1]||'',
-    ativo:row.ativo!==false, destaque:!!row.destaque_loja, instagram_destaque:false,ordem:0
+    ativo:row.ativo!==false, destaque:!!row.destaque_loja, instagram_destaque:false,ordem:0,
+    estoque:row.estoque==null?null:(Number.isFinite(Number(row.estoque))?Math.max(0,Number(row.estoque)):0),
+    max_installments:row.max_installments!=null&&Number.isInteger(Number(row.max_installments))&&Number(row.max_installments)>0?Number(row.max_installments):null,
+    carrossel_categoria:row.carrossel_categoria||'',mais_vendido:!!row.mais_vendido,novidade:!!row.novidade,
   };
 }
 export async function listEcommerceProducts():Promise<Product[]> {
   const PAGE=500, output:Product[]=[];
   for(let offset=0;offset<10000;offset+=PAGE){
-    const {data,error}=await db().from('produtos_novo').select('id,slug,nome,descricao,preco,promo_preco,imagem,imagens_adicionais,categorias,ativo,destaque_loja,created_at')
+    const {data,error}=await db().from('produtos_novo').select('*')
       .eq('ativo',true).order('created_at',{ascending:false}).range(offset,offset+PAGE-1);
     if(error)throw new Error(`Não foi possível consultar produtos_novo: ${error.message}`);
     const batch=(data||[]) as EcommerceProductRow[];
