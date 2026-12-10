@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { Search, SlidersHorizontal, Gift, Truck, MapPin, CreditCard, Sun, Package, MessageCircle, Heart, ArrowRight, ShoppingCart } from 'lucide-vue-next';
+import { Search, SlidersHorizontal, Gift, Truck, Clock, CreditCard, Sun, Package, MessageCircle, Heart, ArrowRight, ShoppingCart } from 'lucide-vue-next';
 import { configured } from '../lib/supabase';
 import { price, listEcommerceProducts, ecommerceCategories, type Product, type Category } from '../lib/catalog';
 import { cartCount } from '../lib/cart';
@@ -82,7 +82,7 @@ function viewGroup(key: string, group: boolean) { void router.push({ path: '/', 
   <div class="shopping-store-page">
     <StoreHeader :menu="storefront.menu" />
     <main id="conteudo" class="shop-main">
-      <h1 class="sr-only">Floricultura em Campinas — Shopping de Flores</h1>
+      <h1 class="sr-only">Loja online 24 horas — Shopping de Flores</h1>
       <StoreBanner v-if="showHome" :banners="topBanners" />
       <div v-if="showHome && !topBanners.length" class="shop-welcome"><div class="shop-container"><span><Gift :size="20" />Flores e presentes</span><h2>Tudo para momentos inesquecíveis.</h2><p>Escolha um presente para surpreender quem você ama.</p></div></div>
       <div class="shop-container">
@@ -102,7 +102,7 @@ function viewGroup(key: string, group: boolean) { void router.push({ path: '/', 
           <button v-if="limit < filtered.length" type="button" class="shop-button shop-button-outline shop-load-more" @click="limit += 24">Ver mais produtos <ArrowRight :size="18" /></button>
         </section>
       </div>
-      <section id="entrega" class="shop-about"><div class="shop-container"><div class="shop-about-heading"><span>NOSSA HISTÓRIA</span><h2>Conheça Nossa Floricultura</h2><p>Mais do que flores, entregamos sentimentos.</p></div><div class="shop-about-grid"><div class="shop-about-copy"><h3>Um presente, muitos sentimentos.</h3><p>Buquês, arranjos florais, cestas e presentes para transformar momentos simples em memórias inesquecíveis.</p><div class="shop-about-benefits"><div><Truck :size="22" /><span><strong>Sua entrega</strong>Consulte frete e disponibilidade para o endereço no checkout.</span></div><div><CreditCard :size="22" /><span><strong>Pix e cartão</strong>Escolha a forma de pagamento ao finalizar a compra.</span></div><div><Heart :size="22" /><span><strong>Mensagem personalizada</strong>Complete o presente com uma mensagem especial.</span></div></div><a :href="SHOPPING_BRAND.whatsapp" class="shop-button shop-button-primary" target="_blank" rel="noopener">Fale com nossa equipe <MessageCircle :size="19" /></a></div><figure><img :src="SHOPPING_BRAND.storePhoto" alt="Fachada da loja Shopping de Flores em Campinas" width="600" height="450" loading="lazy" /><figcaption><MapPin :size="17" />{{ SHOPPING_BRAND.address }}</figcaption></figure></div></div></section>
+      <section id="entrega" class="shop-about"><div class="shop-container"><div class="shop-about-heading"><span>NOSSA HISTÓRIA</span><h2>Sua floricultura online</h2><p>Mais do que flores, entregamos sentimentos.</p></div><div class="shop-about-grid"><div class="shop-about-copy"><h3>Um presente, muitos sentimentos.</h3><p>Buquês, arranjos florais, cestas e presentes para transformar momentos simples em memórias inesquecíveis.</p><div class="shop-about-benefits"><div><Truck :size="22" /><span><strong>Sua entrega</strong>Consulte a disponibilidade de entrega no checkout.</span></div><div><CreditCard :size="22" /><span><strong>Pix e cartão</strong>Escolha a forma de pagamento ao finalizar a compra.</span></div><div><Heart :size="22" /><span><strong>Mensagem personalizada</strong>Complete o presente com uma mensagem especial.</span></div></div><a :href="SHOPPING_BRAND.whatsapp" class="shop-button shop-button-primary" target="_blank" rel="noopener">Fale com nossa equipe <MessageCircle :size="19" /></a></div><div class="shop-online-panel"><Clock :size="48" /><h3>Loja online 24 horas</h3><p>Compre a qualquer hora, de onde estiver. Escolha a data e o horário de entrega disponíveis no checkout.</p></div></div></div></section>
     </main>
     <StoreFooter />
     <nav class="shop-bottom-nav" aria-label="Atalhos da loja"><RouterLink :to="{ path: '/', query: { categoria: 'buques' }, hash: '#produtos' }"><Sun :size="23" /><span>Buquês</span></RouterLink><RouterLink :to="{ path: '/', query: { categoria: 'cestas' }, hash: '#produtos' }"><Package :size="23" /><span>Cestas</span></RouterLink><RouterLink to="/#produtos"><Gift :size="23" /><span>Presentes</span></RouterLink><RouterLink to="/carrinho" class="shop-cart-nav"><ShoppingCart :size="23" /><span>Carrinho</span><b v-if="cartCount">{{ cartCount > 9 ? '9+' : cartCount }}</b></RouterLink></nav>

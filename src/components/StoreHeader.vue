@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { Search, Menu, X, MapPin, MessageCircle, Sun, Leaf, Sparkles, Sprout, Gift, Star, Package, Heart, ShoppingCart } from 'lucide-vue-next';
+import { Search, Menu, X, Clock, MessageCircle, Sun, Leaf, Sparkles, Sprout, Gift, Star, Package, Heart, ShoppingCart } from 'lucide-vue-next';
 import { SHOPPING_BRAND, SHOPPING_MENU, type StoreMenuItem } from '../lib/storefront';
 import { cartCount } from '../lib/cart';
 
@@ -31,7 +31,7 @@ function search() {
         <button type="submit" aria-label="Buscar"><Search :size="18" /></button>
       </form>
       <div class="shop-header-actions">
-        <RouterLink to="/#entrega" class="shop-delivery-link" title="Informações de entrega"><MapPin :size="24" /><span>Entrega em<strong>Campinas e região</strong></span></RouterLink>
+        <RouterLink to="/#entrega" class="shop-delivery-link" title="Informações de entrega"><Clock :size="24" /><span>Loja online<strong>24 horas</strong></span></RouterLink>
         <a :href="SHOPPING_BRAND.whatsapp" class="shop-icon-button" aria-label="Atendimento pelo WhatsApp" title="Fale conosco" target="_blank" rel="noopener"><MessageCircle :size="25" /></a>
         <RouterLink to="/carrinho" class="shop-icon-button shop-cart-link" :aria-label="`Carrinho, ${cartCount} produtos`"><ShoppingCart :size="26" /><b v-if="cartCount">{{ cartCount > 9 ? '9+' : cartCount }}</b></RouterLink>
       </div>

@@ -6,11 +6,9 @@ export const SHOPPING_BRAND = {
   site: 'https://shoppingdeflores.com',
   logo: 'https://horizons-cdn.hostinger.com/51e8ca54-086c-4e6b-8d18-ad5ff2de26af/3fc2ac3baef9b9193fc50b93c5304047.png',
   footerLogo: 'https://horizons-cdn.hostinger.com/51e8ca54-086c-4e6b-8d18-ad5ff2de26af/taga_adesivo_circle-M4Gx8.png',
-  storePhoto: 'https://horizons-cdn.hostinger.com/51e8ca54-086c-4e6b-8d18-ad5ff2de26af/243e5f46341f488c1b7e6e78bfdf8488.jpg',
   instagram: 'https://www.instagram.com/shoppingdeflores/',
   whatsapp: 'https://wa.me/5519993614366',
   phone: '(19) 99361-4366',
-  address: 'Av. da Saudade, 1297 · Ponte Preta · Campinas/SP',
 } as const;
 
 export type StoreMenuItem = {
