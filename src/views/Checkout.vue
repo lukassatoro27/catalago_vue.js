@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {ref,computed,onMounted,onUnmounted,watch,nextTick} from 'vue';
-import {RouterLink,useRoute} from 'vue-router';
+import {RouterLink,useRoute,useRouter} from 'vue-router';
 import {ArrowLeft,LockKeyhole,MapPin,UserRound,Clock,ShoppingBag,Check,Tag,MessageSquare,CheckCircle2,AlertCircle,QrCode,CreditCard,Copy,RefreshCw,X,LoaderCircle} from 'lucide-vue-next';
 import {db} from '../lib/supabase';
 import {getEcommerceProduct,money,price,imageUrl,type Product} from '../lib/catalog';
@@ -17,7 +17,7 @@ import {getTodayStrSP,getEarliestDeliveryDate,getTomorrowStrSP,getValidPeriodsFo
 import {savePixResume,getPixResume,clearPixResume,getRecoveryState} from '../lib/recovery';
 import {parsePixResult,paymentStage,paymentData,createdOrderData,verifyOrderTotal,type PaymentStage} from '../lib/checkout';
 
-const route=useRoute();const product=ref<Product|null>(null);const loading=ref(true);const busy=ref(false);const error=ref('');const step=ref(1);
+const route=useRoute();const router=useRouter();const product=ref<Product|null>(null);const loading=ref(true);const busy=ref(false);const error=ref('');const step=ref(1);
 const isMobile=ref(typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(max-width: 767px)').matches:false);
 const paymentOpen=ref(false),cepBusy=ref(false),cepError=ref('');
 const fieldErrors=ref<Record<string,string>>({}),touched=ref<Record<string,boolean>>({});
@@ -64,7 +64,10 @@ function acceptPaymentStatus(data:unknown){
  if(status==='idle')return false;
  paymentState.value=status;
  if(status==='approved'){
+  if(disposed)return false;
+  const receipt={orderId:orderId.value,total:confirmedTotal.value,method:method.value,date:form.value.deliveryDate,period:selectedPeriod.value?.period_name,items:orderLines.value.map(line=>({name:line.product.nome,quantity:line.quantity}))};
   paymentUncertain.value=false;result.value='Pagamento confirmado! Seu pedido foi recebido.';clearPixResume(orderId.value);pendingResume.value=getPixResume();if(fromCart.value)consumeCart(orderLines.value.map(line=>({id:line.product.id,quantity:line.quantity})));stopMonitoring();
+  paymentOpen.value=false;void router.replace({path:'/compra-confirmada',state:{receipt}});
  }else if(status==='pending'||status==='processing'){
   result.value=status==='pending'?'Pagamento aguardando confirmação.':'Pagamento em análise. Aguarde a confirmação.';
  }else{

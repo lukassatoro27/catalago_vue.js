@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import {computed, onMounted, onUnmounted, ref} from 'vue';
-import {RouterLink, useRoute} from 'vue-router';
+import {RouterLink, useRoute, useRouter} from 'vue-router';
 import {getPaymentErrorMessage, invokePayment} from '../lib/payment';
 import {clearPixResume, getPixResume, getRecoveryState, savePixResume, type RecoveryState} from '../lib/recovery';
 import StoreHeader from '../components/StoreHeader.vue';
 import StoreFooter from '../components/StoreFooter.vue';
 
 const route = useRoute();
+const router = useRouter();
 const reference = ref(getPixResume());
 const state = ref<RecoveryState | null>(null);
 const busy = ref(false), error = ref(''), note = ref(''), monitoring = ref(false);
@@ -58,6 +59,7 @@ async function refresh(silent = false) {
     if (recovered.kind === 'paid' || recovered.kind === 'cancelled') {
       clearPixResume(saved.orderId);
       stopMonitoring();
+      if (recovered.kind === 'paid') void router.replace({path:'/compra-confirmada',state:{receipt:{orderId:saved.orderId,method:'pix'}}});
     } else if (recovered.kind === 'pending') {
       // Keep the server-issued secret already held by this browser. The
       // recovery response does not issue a new resume token.
