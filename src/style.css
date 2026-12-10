@@ -436,3 +436,5 @@ svg { flex-shrink: 0; }
 .shop-online-panel { display: grid; justify-items: center; text-align: center; gap: 16px; padding: 40px 24px; border: 1px solid #dce8e4; border-radius: 16px; background: #f6f9f7; color: #2f5d50; }
 .shop-online-panel h3, .shop-online-panel p { margin: 0; }
 .shop-online-panel p { max-width: 360px; line-height: 1.6; }
+
+.cart-quantity-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.cart-quantity-controls input{width:52px;text-align:center;appearance:textfield}.cart-quantity-controls input::-webkit-inner-spin-button,.cart-quantity-controls input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.cart-quantity-controls button,.cart-remove-button{min-width:44px;min-height:44px;border:1px solid #d5e3df;border-radius:8px}.cart-quantity-controls button:disabled{opacity:.4;cursor:not-allowed}.cart-remove-button{color:#b42318;background:#fff5f4;border-color:#f3d0cc}.cart-remove-button:hover{background:#ffe4e1}.cart-quantity-controls button:focus-visible,.cart-remove-button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
