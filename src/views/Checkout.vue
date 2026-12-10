@@ -238,9 +238,9 @@ async function checkCep(){
  const requestId=++cepRequestId;checkingCep=cep;cepBusy.value=true;cepError.value='';cepValidated.value=false;standardShipping.value=null;
  try{const r=await invokePayment<any>('validate-delivery-cep',{cep});
   if(disposed||requestId!==cepRequestId||cep!==digits(form.value.zipCode))return;
-  if(!r.valid||!r.served||r.shippingCost===null||r.shippingCost===undefined||!Number.isFinite(Number(r.shippingCost))||Number(r.shippingCost)<0||!r.city||!r.state)throw Error(r.message||'CEP não atendido ou frete indisponível.');
+  if(!r.valid||!r.served||!r.city||!r.state)throw Error(r.message||'CEP não atendido ou frete indisponível.');
   form.value.city=r.city;form.value.state=r.state;form.value.street=r.street||form.value.street;form.value.neighborhood=r.neighborhood||form.value.neighborhood;
-  standardShipping.value=Number(r.shippingCost);expressPrice.value=Number.isFinite(Number(r.expressPrice))&&Number(r.expressPrice)>0?Number(r.expressPrice):0;cepValidated.value=true;delete fieldErrors.value.zipCode;
+  standardShipping.value=0;expressPrice.value=Number.isFinite(Number(r.expressPrice))&&Number(r.expressPrice)>0?Number(r.expressPrice):0;cepValidated.value=true;delete fieldErrors.value.zipCode;
  }catch(e){if(!disposed&&requestId===cepRequestId){cepError.value=e instanceof Error?e.message:String(e);fieldErrors.value.zipCode=cepError.value;touched.value.zipCode=true;}}
  finally{if(requestId===cepRequestId){cepBusy.value=false;checkingCep='';}}
 }
@@ -303,6 +303,7 @@ async function createOrder(){
   if(rpcError){
     console.error('Checkout.create_order',{code:rpcError.code,message:rpcError.message,details:rpcError.details,hint:rpcError.hint});
     if(rpcError.message?.includes('COUPON_MISMATCH'))throw Error('Não foi possível confirmar o desconto deste cupom. A regra do pedido difere da validação do cupom; o atendimento precisa conferir o cadastro antes de prosseguir.');
+    if(rpcError.message?.includes('FREIGHT_MISMATCH'))throw Error('O valor do frete não foi confirmado pelo servidor. Entre em contato com o atendimento para conferir a tarifa de entrega. Nenhum pagamento foi iniciado.');
     throw Error(rpcError.message||'Não foi possível criar o pedido.');
   }
   const created=createdOrderData(data);
@@ -463,15 +464,14 @@ async function checkStatus(silent=false){
        <div class="shopping-field"><label for="complement">Complemento</label><input id="complement" v-model="form.complement" name="complement" autocomplete="section-recipient address-line2" placeholder="Apartamento, bloco..."/></div>
        <div class="shopping-field"><label for="neighborhood">Bairro <span>*</span></label><input id="neighborhood" v-model="form.neighborhood" name="neighborhood" :aria-invalid="Boolean(fieldErrors.neighborhood)" :aria-describedby="fieldErrors.neighborhood?'neighborhood-error':undefined" @blur="blurField('neighborhood')"/><p v-if="fieldErrors.neighborhood" id="neighborhood-error" class="shopping-field-error">{{fieldErrors.neighborhood}}</p></div>
       </div>
-      <div v-if="cepValidated" class="shopping-checkout-notice is-success" role="status"><CheckCircle2 :size="17"/><span>Entrega para <strong>{{form.city}}/{{form.state}}</strong> — cidade atendida. Frete calculado automaticamente.</span></div>
+      <div v-if="cepValidated" class="shopping-checkout-notice is-success" role="status"><CheckCircle2 :size="17"/><span>Entrega para <strong>{{form.city}}/{{form.state}}</strong> — cidade atendida. Entrega normal grátis.</span></div>
       <div v-else-if="cepBusy" class="shopping-checkout-notice" role="status"><LoaderCircle :size="17" class="shopping-spin"/><span>Consultando CEP e confirmando cidade atendida…</span></div>
       <div v-else-if="cepError" class="shopping-checkout-notice is-error"><AlertCircle :size="17"/><div><p>{{cepError}}</p><button type="button" class="shopping-checkout-link" @click="checkCep">Consultar CEP novamente</button></div></div>
       <div v-if="isMobile" class="shopping-mobile-actions"><button type="button" class="shopping-checkout-button is-primary" :disabled="cepBusy" @click="nextMobile(2)">Continuar</button><button type="button" class="shopping-checkout-button is-outline" @click="goStep(1)">Voltar</button></div>
      </div>
      <div class="shopping-delivery-schedule" :hidden="isMobile&&step!==3">
-      <fieldset class="shopping-shipping-selection" :disabled="!cepValidated||cepBusy"><legend>Tipo de entrega</legend>
-       <label :class="{selected:!useExpress}"><input v-model="useExpress" type="radio" name="shippingType" :value="false"/><span>Entrega normal</span><strong>{{shipping===null?'A calcular':money(standardShipping??0)}}</strong></label>
-       <label v-if="expressAvailable" :class="{selected:useExpress}"><input v-model="useExpress" type="radio" name="shippingType" :value="true"/><span>Entrega expressa</span><strong>{{money(expressPrice)}}</strong></label>
+      <fieldset v-if="expressAvailable" class="shopping-shipping-selection" :disabled="!cepValidated||cepBusy"><legend>Entrega expressa (opcional)</legend>
+       <button type="button" class="shopping-express-toggle" :class="{selected:useExpress}" :aria-pressed="useExpress" @click="useExpress=!useExpress"><span>{{useExpress?'Remover entrega expressa':'Ativar entrega expressa'}}</span><strong>{{money(expressPrice)}}</strong></button>
       </fieldset>
       <div class="shopping-field"><label for="deliveryDate">Data de Entrega <span>*</span></label><input id="deliveryDate" v-model="form.deliveryDate" name="deliveryDate" type="date" :min="earliestDate" :disabled="!cepValidated||cepBusy" :aria-invalid="Boolean(fieldErrors.deliveryDate)" :aria-describedby="fieldErrors.deliveryDate?'deliveryDate-error':undefined" @blur="blurField('deliveryDate')"/><p v-if="fieldErrors.deliveryDate" id="deliveryDate-error" class="shopping-field-error">{{fieldErrors.deliveryDate}}</p></div>
       <div class="shopping-period-field"><h3 id="periods-label"><Clock :size="16"/> Período de Entrega <span>*</span></h3>
@@ -511,7 +511,7 @@ async function checkStatus(silent=false){
     <section class="shopping-form-card shopping-order-summary" aria-labelledby="summary-title">
      <h2 id="summary-title">Resumo da Compra</h2>
      <div class="shopping-summary-row"><span>Subtotal dos Itens</span><strong>{{money(subtotal)}}</strong></div>
-     <div class="shopping-summary-row shopping-summary-shipping"><span>Frete ({{useExpress?'Expresso':'Normal'}})</span><strong>{{shipping===null?'A calcular':shipping===0?'Grátis':money(shipping)}}</strong></div>
+     <div class="shopping-summary-row shopping-summary-shipping"><span>{{useExpress?'Entrega expressa':'Entrega'}}</span><strong>{{shipping===null?'A calcular':shipping===0?'Grátis':money(shipping)}}</strong></div>
      <div v-if="coupon" class="shopping-summary-row shopping-summary-discount"><span><Tag :size="14"/> Cupom ({{coupon.code}})</span><strong>− {{money(previewDiscount)}}</strong></div>
      <div class="shopping-summary-total checkout-total"><span>Total</span><strong>{{money(orderId?paymentTotal:total)}}</strong></div>
      <button type="submit" class="shopping-checkout-button is-primary shopping-payment-cta" :disabled="busy||cepBusy||couponBusy||(sundayBlocked&&!orderId)||Boolean(orderId&&confirmedTotal===null)"><LoaderCircle v-if="busy" :size="18" class="shopping-spin"/> {{busy?'Estamos conferindo seu pedido…':sundayBlocked&&!orderId?'Pedidos pausados aos domingos':orderId?(paymentState==='approved'?'Ver confirmação':orderClosed?'Ver situação do pedido':'Retomar pagamento'):'Ir para Pagamento'}}</button>

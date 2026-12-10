@@ -234,8 +234,8 @@ async function chooseDelivery({express=false}={}){
   const period=document.querySelector('input[name="deliveryPeriod"][value="period-test"]');
   assert.ok(period);assert.ok(visible(period));period.click();await flush();
   if(express){
-    const label=[...document.querySelectorAll('label')].find(node=>visible(node)&&node.textContent.trim().startsWith('Entrega expressa'));
-    assert.ok(label);label.querySelector('input[type="radio"]').click();await flush();
+    const toggle=document.querySelector('.shopping-express-toggle');
+    assert.ok(toggle);assert.ok(visible(toggle));toggle.click();await flush();assert.equal(toggle.getAttribute('aria-pressed'),'true');
   }
 }
 async function deliveryAndDate(options={}){
@@ -249,7 +249,7 @@ async function reviewWithCoupon(state){
   await deliveryAndDate();await buyerDetails();
   await fill('Tem um cupom de desconto?','promo90');await click(/^Aplicar$/);
   assert.match(document.querySelector('.catalog-coupon-applied').textContent,/PROMO90/);
-  assert.match(document.querySelector('.checkout-total').textContent,/110,00/);
+  assert.match(document.querySelector('.checkout-total').textContent,/90,00/);
   assert.equal(button(/Consultar situação/),undefined);
   assert.equal(state.calls.filter(call=>['generate-pix','process-payment'].includes(call.name)).length,0);
 }
@@ -258,16 +258,16 @@ test('DOM: delivery, buyer, capped coupon and Pix pending → approved',async t=
   const state=await mount(t);await reviewWithCoupon(state);await click(/^Ir para Pagamento$/);
   assert.equal(document.querySelector('dialog').open,true);assert.match(text(),/Finalizar Pagamento/);assert.equal(button(/Consultar situação/),undefined);
   const created=state.calls.find(call=>call.name==='create_order').payload;
-  assert.equal(created.p_user_id,null);assert.equal(created.p_total_amount,110);
+  assert.equal(created.p_user_id,null);assert.equal(created.p_total_amount,90);
   assert.equal(created.p_metadata.coupon_code,'PROMO90');assert.equal(created.p_metadata.discount_amount,10);
-  assert.equal(created.p_metadata.subtotal,100);assert.equal(created.p_metadata.shipping_cost,20);
+  assert.equal(created.p_metadata.subtotal,100);assert.equal(created.p_metadata.shipping_cost,0);
   assert.equal(created.p_seller_id,'seller-test');
   assert.equal(state.calls.filter(call=>call.name==='get-server-time').length,2);
   await click(/^Gerar QR Code PIX$/);
   assert.match(text(),/Aguardando a confirmação/);assert.doesNotMatch(text(),/Pagamento confirmado!/);
   assert.equal(document.querySelector('#checkout-pix-code').value,'000201LOCAL_TEST_ONLY');
   assert.equal(button(/^Cartão de Crédito$/).disabled,true);
-  assert.equal(state.calls.find(call=>call.name==='generate-pix').payload.amount,110);
+  assert.equal(state.calls.find(call=>call.name==='generate-pix').payload.amount,90);
   await click(/^Consultar situação/);assert.doesNotMatch(text(),/Pagamento confirmado!/);
   await click(/^Consultar situação/);assert.match(text(),/Pagamento confirmado! Seu pedido foi recebido/);
   assert.equal(button(/Consultar situação/),undefined);assert.equal(button(/^Gerar QR Code PIX$/),undefined);
@@ -292,7 +292,7 @@ test('DOM: real CardPayment Brick forwards issuer, uses confirmed total and veri
   const state=await mount(t,{responses:{'process-payment':{status:'pending',payment_id:'card-test'}}});
   await reviewWithCoupon(state);await click(/^Ir para Pagamento$/);
   await click(/^Cartão de Crédito$/);assert.equal(state.sdk.length,1);
-  assert.equal(state.sdk[0].settings.initialization.amount,110);
+  assert.equal(state.sdk[0].settings.initialization.amount,90);
   assert.equal(state.sdk[0].settings.initialization.payer.email,'comprador@example.test');
   const paymentMethods=state.sdk[0].settings.customization.paymentMethods;
   assert.equal(paymentMethods.minInstallments,1);assert.equal(paymentMethods.maxInstallments,3);
@@ -300,7 +300,7 @@ test('DOM: real CardPayment Brick forwards issuer, uses confirmed total and veri
   assert.equal(button(/Consultar situação/),undefined);
   await click(/^Pagar cartão simulado$/);await state.submission;await flush();
   const paid=state.calls.find(call=>call.name==='process-payment').payload;
-  assert.equal(paid.amount,110);assert.equal(paid.paymentMethodId,'visa');assert.equal(paid.issuerId,'1234');
+  assert.equal(paid.amount,90);assert.equal(paid.paymentMethodId,'visa');assert.equal(paid.issuerId,'1234');
   assert.equal(paid.installments,2);assert.equal(paid.token,'card-token-local-test');
   assert.match(paid.idempotencyKey,/^[0-9a-f-]{36}$/i);
   assert.doesNotMatch(text(),/Pagamento confirmado!/);
@@ -357,23 +357,23 @@ test('DOM: elapsed Pix stays locked despite can_regenerate and backend cancellat
   for(const call of state.calls.filter(call=>call.name==='recover-checkout'))assert.equal(call.payload.resumeToken,'expired-local-resume');
 });
 
-test('DOM: cart checkout keeps two products and quantities with one normal freight',async t=>{
+test('DOM: cart checkout keeps two products and quantities with free normal delivery',async t=>{
   const state=await mount(t,{cart:[{id:PRODUCT_ID,quantity:2},{id:SECOND_PRODUCT_ID,quantity:3}]});
   assert.match(document.querySelector('.shopping-checkout-back').textContent,/Voltar à cesta/);
   assert.equal(document.querySelector('.shopping-summary-edit').getAttribute('href'),'/carrinho');
   assert.deepEqual(JSON.parse(dom.window.localStorage.getItem('catalogo_sdf_cart')),[{id:PRODUCT_ID,quantity:2},{id:SECOND_PRODUCT_ID,quantity:3}]);
   await deliveryAndDate();await buyerDetails();
-  assert.match(document.querySelector('.checkout-total').textContent,/370,00/);
+  assert.match(document.querySelector('.checkout-total').textContent,/350,00/);
   await click(/^Ir para Pagamento$/);
   const created=state.calls.find(call=>call.name==='create_order').payload;
   assert.equal(created.p_items.length,2);
   assert.equal(created.p_items[0].product_id,PRODUCT_ID);assert.equal(created.p_items[0].quantity,2);
   assert.equal(created.p_items[1].product_id,SECOND_PRODUCT_ID);assert.equal(created.p_items[1].quantity,3);
   assert.equal(created.p_metadata.subtotal,350);
-  assert.equal(created.p_metadata.shipping_cost,20);assert.equal(created.p_metadata.express_shipping_cost,0);
+  assert.equal(created.p_metadata.shipping_cost,0);assert.equal(created.p_metadata.express_shipping_cost,0);
   assert.equal(created.p_metadata.shipping_type,'business-days');assert.equal(created.p_delivery_type,'standard');
   assert.equal(created.p_metadata.coupon_code,null);assert.equal(created.p_metadata.discount_amount,0);
-  assert.equal(created.p_total_amount,370);
+  assert.equal(created.p_total_amount,350);
   await click(/^Gerar QR Code PIX$/);await click(/^Consultar situação/);await click(/^Consultar situação/);
   assert.match(text(),/Pagamento confirmado!/);
   assert.deepEqual(JSON.parse(dom.window.localStorage.getItem('catalogo_sdf_cart')),[]);
@@ -389,7 +389,7 @@ test('DOM: express replaces normal freight for the entire cart and subtotal excl
   assert.equal(created.p_metadata.shipping_cost,35);assert.equal(created.p_metadata.express_shipping_cost,35);
   assert.equal(created.p_metadata.shipping_type,'express');assert.equal(created.p_delivery_type,'express');
   assert.equal(created.p_total_amount,385);
-  for(const item of created.p_items){assert.equal(item.shippingCost,20);assert.equal(item.expressPrice,35);assert.equal(item.deliveryType,'express');}
+  for(const item of created.p_items){assert.equal(item.shippingCost,0);assert.equal(item.expressPrice,35);assert.equal(item.deliveryType,'express');}
   assert.equal(state.calls.some(call=>['generate-pix','process-payment'].includes(call.name)),false);
 });
 
@@ -468,7 +468,7 @@ test('DOM: mobile follows five steps and submits the edited address with the pre
   assert.equal(created.p_delivery_address.number,'456');
   assert.equal(created.p_metadata.cartinha,'Mensagem de teste preservada.');
   assert.equal(created.p_metadata.cpf,'12345678909');
-  assert.equal(created.p_total_amount,120);
+  assert.equal(created.p_total_amount,100);
   assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
   assert.equal(state.calls.some(call=>['generate-pix','process-payment'].includes(call.name)),false);
 });
@@ -487,13 +487,13 @@ test('DOM: a delayed response for an old CEP cannot unlock the current delivery 
   assert.equal(document.getElementById('zipCode').getAttribute('aria-busy'),'true');
   assert.equal(document.getElementById('street').value,'');
   assert.match(document.querySelector('.shopping-summary-shipping').textContent,/A calcular/);
-  assert.doesNotMatch(text(),/cidade atendida\. Frete calculado/);
+  assert.doesNotMatch(text(),/cidade atendida\. Entrega normal grátis/);
   pending.get('14000000')({valid:true,served:true,shippingCost:25,expressPrice:40,city:'Valinhos',state:'SP',street:'Rua atual',neighborhood:'Bairro atual'});
   await flush();
   assert.equal(document.getElementById('deliveryDate').disabled,false);
   assert.equal(document.getElementById('street').value,'Rua atual');
   assert.match(text(),/Valinhos\/SP/);
-  assert.match(document.querySelector('.shopping-summary-shipping').textContent,/25,00/);
+  assert.match(document.querySelector('.shopping-summary-shipping').textContent,/Grátis/);
   assert.equal(state.calls.filter(call=>call.name==='validate-delivery-cep').length,2);
   assert.equal(state.calls.some(call=>call.name==='create_order'),false);
 });

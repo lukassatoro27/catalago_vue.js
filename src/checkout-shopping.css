@@ -561,3 +561,7 @@
   .shopping-checkout-button:active:not(:disabled) { transform: none; }
   .shopping-spin { animation-duration: 2s; }
 }
+
+.shopping-express-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding:14px 16px; border:2px solid var(--checkout-border); border-radius:8px; background:#fff; color:var(--checkout-text); font:inherit; cursor:pointer; }
+.shopping-express-toggle.selected,.shopping-express-toggle:hover { border-color:var(--checkout-primary); background:hsl(174 60% 98%); }
+.shopping-express-toggle:disabled { opacity:.6; cursor:not-allowed; }
