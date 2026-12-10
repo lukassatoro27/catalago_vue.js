@@ -82,7 +82,7 @@ function fixture(responses={}){
       };
     },
     async rpc(name,payload){
-      state.calls.push({name,payload});assert.equal(name,'create_order');
+      state.calls.push({name,payload});assert.equal(name,'create_order_catalogo');
       // Simulated server computes from its own fixture prices and freight, not
       // from the browser's p_total_amount or metadata.subtotal.
       const subtotal=payload.p_items.reduce((sum,item)=>sum+products.find(product=>product.id===item.product_id).preco*item.quantity,0);
@@ -257,7 +257,7 @@ async function reviewWithCoupon(state){
 test('DOM: delivery, buyer, capped coupon and Pix pending → approved',async t=>{
   const state=await mount(t);await reviewWithCoupon(state);await click(/^Ir para Pagamento$/);
   assert.equal(document.querySelector('dialog').open,true);assert.match(text(),/Finalizar Pagamento/);assert.equal(button(/Consultar situação/),undefined);
-  const created=state.calls.find(call=>call.name==='create_order').payload;
+  const created=state.calls.find(call=>call.name==='create_order_catalogo').payload;
   assert.equal(created.p_user_id,null);assert.equal(created.p_total_amount,90);
   assert.equal(created.p_metadata.coupon_code,'PROMO90');assert.equal(created.p_metadata.discount_amount,10);
   assert.equal(created.p_metadata.subtotal,100);assert.equal(created.p_metadata.shipping_cost,0);
@@ -284,7 +284,7 @@ test('DOM: divergent server total blocks payment and a duplicate order',async t=
   assert.match(document.querySelector('[role="alert"]').textContent,/pagamento está bloqueado/i);
   assert.equal(button(/^Gerar QR Code PIX$/),undefined);assert.equal(button(/^Cartão de Crédito$/),undefined);
   const confirm=button(/^Retomar pagamento$/);assert.equal(confirm.disabled,true);confirm.click();await flush();
-  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(state.calls.filter(call=>call.name==='create_order_catalogo').length,1);
   assert.equal(state.calls.filter(call=>['generate-pix','process-payment'].includes(call.name)).length,0);
 });
 
@@ -365,7 +365,7 @@ test('DOM: cart checkout keeps two products and quantities with free normal deli
   await deliveryAndDate();await buyerDetails();
   assert.match(document.querySelector('.checkout-total').textContent,/350,00/);
   await click(/^Ir para Pagamento$/);
-  const created=state.calls.find(call=>call.name==='create_order').payload;
+  const created=state.calls.find(call=>call.name==='create_order_catalogo').payload;
   assert.equal(created.p_items.length,2);
   assert.equal(created.p_items[0].product_id,PRODUCT_ID);assert.equal(created.p_items[0].quantity,2);
   assert.equal(created.p_items[1].product_id,SECOND_PRODUCT_ID);assert.equal(created.p_items[1].quantity,3);
@@ -384,7 +384,7 @@ test('DOM: express replaces normal freight for the entire cart and subtotal excl
   await deliveryAndDate({express:true});await buyerDetails();
   assert.match(document.querySelector('.checkout-total').textContent,/385,00/);
   await click(/^Ir para Pagamento$/);
-  const created=state.calls.find(call=>call.name==='create_order').payload;
+  const created=state.calls.find(call=>call.name==='create_order_catalogo').payload;
   assert.equal(created.p_metadata.subtotal,350);
   assert.equal(created.p_metadata.shipping_cost,35);assert.equal(created.p_metadata.express_shipping_cost,35);
   assert.equal(created.p_metadata.shipping_type,'express');assert.equal(created.p_delivery_type,'express');
@@ -400,7 +400,7 @@ test('DOM: invalid CPF blocks payment and never creates an order or charge',asyn
   assert.equal(document.getElementById('cpf').getAttribute('aria-invalid'),'true');
   assert.equal(document.querySelector('dialog').open,false);
   assert.equal(button(/Consultar situação/),undefined);
-  assert.equal(state.calls.some(call=>['create_order','generate-pix','process-payment'].includes(call.name)),false);
+  assert.equal(state.calls.some(call=>['create_order_catalogo','generate-pix','process-payment'].includes(call.name)),false);
 });
 
 test('DOM: closing and reopening the payment dialog preserves the order and pending Pix',async t=>{
@@ -409,7 +409,7 @@ test('DOM: closing and reopening the payment dialog preserves the order and pend
   await click(/^Fechar pagamento$/);assert.equal(dialog.open,false);
   assert.equal(button(/^Gerar QR Code PIX$/),undefined);
   await click(/^Retomar pagamento$/);assert.equal(dialog.open,true);
-  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(state.calls.filter(call=>call.name==='create_order_catalogo').length,1);
   assert.equal(state.calls.filter(call=>call.name==='generate-pix').length,0);
   await click(/^Gerar QR Code PIX$/);
   const pixCode=document.getElementById('checkout-pix-code').value;
@@ -419,7 +419,7 @@ test('DOM: closing and reopening the payment dialog preserves the order and pend
   assert.equal(document.getElementById('checkout-pix-code').value,pixCode);
   assert.equal(button(/^Cartão de Crédito$/).disabled,true);
   assert.ok(button(/Consultar situação/));
-  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(state.calls.filter(call=>call.name==='create_order_catalogo').length,1);
   assert.equal(state.calls.filter(call=>call.name==='generate-pix').length,1);
   assert.equal(state.calls.some(call=>call.name==='process-payment'),false);
 });
@@ -434,12 +434,12 @@ test('DOM: desktop validates buyer, address and delivery together before creatin
   }
   assert.match(text(),/Período de Entrega: Este campo é obrigatório/);
   assert.equal(document.activeElement.id,'buyerName');
-  assert.equal(state.calls.some(call=>call.name==='create_order'),false);
+  assert.equal(state.calls.some(call=>call.name==='create_order_catalogo'),false);
   await buyerDetails();await deliveryAddress();await click(/^Ir para Pagamento$/);
-  assert.equal(state.calls.some(call=>call.name==='create_order'),false);
+  assert.equal(state.calls.some(call=>call.name==='create_order_catalogo'),false);
   assert.equal(document.getElementById('deliveryDate').getAttribute('aria-invalid'),'true');
   await chooseDelivery();await click(/^Ir para Pagamento$/);
-  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(state.calls.filter(call=>call.name==='create_order_catalogo').length,1);
   assert.equal(document.querySelector('dialog').open,true);
 });
 
@@ -464,12 +464,12 @@ test('DOM: mobile follows five steps and submits the edited address with the pre
   assert.match(text(),/Rua de Teste, 456/);
   await click(/^Ir para Pagamento$/);
   assert.equal(document.querySelector('dialog').open,true);step(5);
-  const created=state.calls.find(call=>call.name==='create_order').payload;
+  const created=state.calls.find(call=>call.name==='create_order_catalogo').payload;
   assert.equal(created.p_delivery_address.number,'456');
   assert.equal(created.p_metadata.cartinha,'Mensagem de teste preservada.');
   assert.equal(created.p_metadata.cpf,'12345678909');
   assert.equal(created.p_total_amount,100);
-  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(state.calls.filter(call=>call.name==='create_order_catalogo').length,1);
   assert.equal(state.calls.some(call=>['generate-pix','process-payment'].includes(call.name)),false);
 });
 
@@ -495,7 +495,7 @@ test('DOM: a delayed response for an old CEP cannot unlock the current delivery 
   assert.match(text(),/Valinhos\/SP/);
   assert.match(document.querySelector('.shopping-summary-shipping').textContent,/Grátis/);
   assert.equal(state.calls.filter(call=>call.name==='validate-delivery-cep').length,2);
-  assert.equal(state.calls.some(call=>call.name==='create_order'),false);
+  assert.equal(state.calls.some(call=>call.name==='create_order_catalogo'),false);
 });
 
 test('DOM: a late card callback cannot charge a closed dialog and reopening reuses the order',async t=>{
@@ -509,14 +509,14 @@ test('DOM: a late card callback cannot charge a closed dialog and reopening reus
     payer:{email:'comprador@example.test',identification:{type:'CPF',number:'12345678909'}}
   }),/Aguarde|Abra a janela de pagamento/);
   await flush();
-  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(state.calls.filter(call=>call.name==='create_order_catalogo').length,1);
   assert.equal(state.calls.filter(call=>call.name==='process-payment').length,0);
   await click(/^Retomar pagamento$/);
   assert.equal(document.querySelector('dialog').open,true);
   assert.equal(state.sdk.length,1);
   await click(/^Pagar cartão simulado$/);await state.submission;await flush();
   assert.match(text(),/Pagamento confirmado!/);
-  assert.equal(state.calls.filter(call=>call.name==='create_order').length,1);
+  assert.equal(state.calls.filter(call=>call.name==='create_order_catalogo').length,1);
   const charges=state.calls.filter(call=>call.name==='process-payment');
   assert.equal(charges.length,1);assert.equal(charges[0].payload.orderId,ORDER_ID);
   assert.equal(charges[0].payload.token,'card-token-local-test');

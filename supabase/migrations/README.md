@@ -1,1 +1,1 @@
-Nenhuma migração nova faz parte desta correção. Os snapshots antigos foram preservados em ../referencia e não devem ser aplicados automaticamente. Consulte a função publicada antes de alterar regras de cupons.
+Execute somente 20261210_create_order_catalogo.sql. Snapshots antigos desativados; nunca execute sobre create_order original.

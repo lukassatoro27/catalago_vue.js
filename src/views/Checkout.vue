@@ -299,9 +299,9 @@ async function createOrder(){
     shipping_cost:freight.amount,express_shipping_cost:freight.expressShipping,shipping_type:freight.shippingType,delivery_type:freight.deliveryType,
     subtotal:subtotal.value,coupon_code:coupon.value?.code||null,discount_amount:discount,tax:0,origin:'catalogo_vue',attribution_consent:'denied'}
   };
-  const {data,error:rpcError}=await db().rpc('create_order',payload);
+  const {data,error:rpcError}=await db().rpc('create_order_catalogo',payload);
   if(rpcError){
-    console.error('Checkout.create_order',{code:rpcError.code,message:rpcError.message,details:rpcError.details,hint:rpcError.hint});
+    console.error('Checkout.create_order_catalogo',{code:rpcError.code,message:rpcError.message,details:rpcError.details,hint:rpcError.hint});
     if(rpcError.message?.includes('COUPON_MISMATCH'))throw Error('Não foi possível confirmar o desconto deste cupom. A regra do pedido difere da validação do cupom; o atendimento precisa conferir o cadastro antes de prosseguir.');
     if(rpcError.message?.includes('FREIGHT_MISMATCH'))throw Error('O valor do frete não foi confirmado pelo servidor. Entre em contato com o atendimento para conferir a tarifa de entrega. Nenhum pagamento foi iniciado.');
     throw Error(rpcError.message||'Não foi possível criar o pedido.');
