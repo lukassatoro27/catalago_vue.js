@@ -1,5 +1,5 @@
 import {db} from './supabase';
-export type Product={id:string;nome:string;slug:string;descricao:string;categoria:string;categorias?:string[];categoria_id:string|null;preco:number;preco_promocional:number|null;imagem_url:string;imagem_2_url:string;imagem_3_url:string;ativo:boolean;destaque:boolean;instagram_destaque:boolean;ordem:number;estoque?:number|null;max_installments?:number|null;carrossel_categoria?:string;mais_vendido?:boolean;novidade?:boolean};
+export type Product={exclusivo_umbler?:boolean;id:string;nome:string;slug:string;descricao:string;categoria:string;categorias?:string[];categoria_id:string|null;preco:number;preco_promocional:number|null;imagem_url:string;imagem_2_url:string;imagem_3_url:string;ativo:boolean;destaque:boolean;instagram_destaque:boolean;ordem:number;estoque?:number|null;max_installments?:number|null;carrossel_categoria?:string;mais_vendido?:boolean;novidade?:boolean};
 export type Category={id:string;nome:string;slug:string;imagem_url:string;ativo:boolean;ordem:number};
 export type Settings={id:string;whatsapp_vendas:string;nome_empresa:string;nome_equipe:string;instagram:string;logo_url:string;texto_topo:string;texto_secundario:string;texto_whatsapp:string;entrega_expressa:boolean;ativo:boolean};
 export type Frete={id:string;cidade:string;custo:number;custo_expresso:number;estrategia:string;status:string};
@@ -24,6 +24,7 @@ export async function uploadImage(file:File){const ext=file.name.split('.').pop(
 
 // Produtos do e-commerce 2.0: somente leitura. Não grava nem replica produtos.
 export type EcommerceProductRow = {
+  exclusivo_umbler?: boolean|null;
   id: string; slug?: string|null; nome: string; descricao?: string|null;
   preco: number|string; promo_preco?: number|string|null; imagem?: string|null;
   imagens_adicionais?: unknown; categorias?: unknown; ativo?: boolean|null;
@@ -35,7 +36,7 @@ export function normalizeEcommerceProduct(row: EcommerceProductRow): Product {
   const cats = Array.isArray(row.categorias) ? row.categorias.filter((v):v is string=>typeof v==='string') : [];
   const extra = Array.isArray(row.imagens_adicionais) ? row.imagens_adicionais.filter((v):v is string=>typeof v==='string') : [];
   return {
-    id: String(row.id), nome: row.nome, slug: row.slug || String(row.id),
+    exclusivo_umbler: row.exclusivo_umbler===true, id: String(row.id), nome: row.nome, slug: row.slug || String(row.id),
     descricao: row.descricao||'', categoria:cats[0]||'', categorias:cats, categoria_id:null,
     preco:Number(row.preco)||0,
     preco_promocional: row.promo_preco==null?null:Number(row.promo_preco),

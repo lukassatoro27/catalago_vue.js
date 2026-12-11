@@ -24,6 +24,7 @@ watch(() => route.query, query => {
 }, { immediate: true });
 const groupFilter = computed(() => typeof route.query.grupo === 'string' ? route.query.grupo : '');
 const featuredOnly = computed(() => route.query.destaque === 'true');
+const exclusiveOnly = computed(() => route.query.exclusivo === 'true');
 const offersOnly = computed(() => route.query.oferta === 'true');
 const category = computed(() => {
   const raw = selectedCategory.value;
@@ -38,6 +39,7 @@ const category = computed(() => {
 const filtered = computed(() => {
   const words = normalize(search.value).split(/\s+/).filter(Boolean);
   const result = products.value.filter(product => (category.value === 'all' || (product.categorias || [product.categoria]).includes(category.value))
+    && (!exclusiveOnly.value || product.exclusivo_umbler)
     && (!groupFilter.value || product.carrossel_categoria === groupFilter.value)
     && (!featuredOnly.value || product.destaque)
     && (!offersOnly.value || price(product) < product.preco)
@@ -45,8 +47,9 @@ const filtered = computed(() => {
   return result.sort((a, b) => sort.value === 'low' ? price(a) - price(b) : sort.value === 'high' ? price(b) - price(a) : sort.value === 'name' ? a.nome.localeCompare(b.nome, 'pt-BR') : Number(b.destaque) - Number(a.destaque));
 });
 const visible = computed(() => filtered.value.slice(0, limit.value));
-const showHome = computed(() => !search.value && category.value === 'all' && sort.value === 'featured' && !groupFilter.value && !featuredOnly.value && !offersOnly.value);
+const showHome = computed(() => !search.value && category.value === 'all' && sort.value === 'featured' && !groupFilter.value && !featuredOnly.value && !offersOnly.value && !exclusiveOnly.value);
 const featured = computed(() => products.value.filter(product => product.destaque).sort((a, b) => price(a) - price(b)).slice(0, 15));
+const exclusiveOffers = computed(() => products.value.filter(p => p.exclusivo_umbler));
 const offers = computed(() => products.value.filter(product => price(product) < product.preco).sort((a, b) => price(a) - price(b)).slice(0, 15));
 const carouselOrder = ['Temáticos', 'Mais comprados', 'Buquê de flores', 'Cestas de presentes', 'Arranjos em vaso', 'Casamento', 'Condolências', 'Corporativo'];
 const categoryGroups = computed(() => {
@@ -60,7 +63,7 @@ const categoryGroups = computed(() => {
 const topBanners = computed(() => storefront.value.banners.filter(banner => ['top', 'topo'].includes(banner.type)));
 const middleBanners = computed(() => storefront.value.banners.filter(banner => ['middle', 'meio'].includes(banner.type)));
 const catalogTitle = computed(() => search.value ? `Resultados para “${search.value}”` : category.value !== 'all' ? category.value : groupFilter.value || (featuredOnly.value ? 'Destaques da Loja' : offersOnly.value ? 'Produtos em oferta' : 'Todos os produtos'));
-watch([search, category, sort, groupFilter, featuredOnly, offersOnly], () => { limit.value = 24; });
+watch([search, category, sort, groupFilter, featuredOnly, offersOnly, exclusiveOnly], () => { limit.value = 24; });
 
 async function loadProducts() {
   loading.value = true; error.value = '';
@@ -88,6 +91,7 @@ function viewGroup(key: string, group: boolean) { void router.push({ path: '/', 
       <div class="shop-container">
         <div v-if="loading" class="shop-loading" role="status"><span class="shop-spinner"></span>Carregando produtos...</div>
         <template v-if="!loading && !error && showHome">
+          <StoreProductCarousel v-if="exclusiveOffers.length" title="Ofertas Exclusivas Umbler" :products="exclusiveOffers" @view-all="router.push({ path: '/', query: { exclusivo: 'true' }, hash: '#produtos' })" />
           <StoreProductCarousel v-if="offers.length" title="Ofertas da Loja" :products="offers" @view-all="router.push({ path: '/', query: { oferta: 'true' }, hash: '#produtos' })" />
           <StoreProductCarousel v-if="featured.length" title="Destaques da Loja" :products="featured" @view-all="router.push({ path: '/', query: { destaque: 'true' }, hash: '#produtos' })" />
           <template v-for="(group, index) in categoryGroups" :key="group.key"><StoreProductCarousel :title="group.title" :products="group.products" @view-all="viewGroup(group.key, group.group)" /><StoreBanner v-if="index === 0" :banners="middleBanners" /></template>
