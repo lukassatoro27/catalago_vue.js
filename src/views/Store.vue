@@ -91,7 +91,7 @@ function viewGroup(key: string, group: boolean) { void router.push({ path: '/', 
       <div class="shop-container">
         <div v-if="loading" class="shop-loading" role="status"><span class="shop-spinner"></span>Carregando produtos...</div>
         <template v-if="!loading && !error && showHome">
-          <StoreProductCarousel v-if="exclusiveOffers.length" title="Ofertas Exclusivas Umbler" :products="exclusiveOffers" @view-all="router.push({ path: '/', query: { exclusivo: 'true' }, hash: '#produtos' })" />
+          <StoreProductCarousel v-if="exclusiveOffers.length" title="Ofertas Exclusivas" :products="exclusiveOffers" @view-all="router.push({ path: '/', query: { exclusivo: 'true' }, hash: '#produtos' })" />
           <StoreProductCarousel v-if="offers.length" title="Ofertas da Loja" :products="offers" @view-all="router.push({ path: '/', query: { oferta: 'true' }, hash: '#produtos' })" />
           <StoreProductCarousel v-if="featured.length" title="Destaques da Loja" :products="featured" @view-all="router.push({ path: '/', query: { destaque: 'true' }, hash: '#produtos' })" />
           <template v-for="(group, index) in categoryGroups" :key="group.key"><StoreProductCarousel :title="group.title" :products="group.products" @view-all="viewGroup(group.key, group.group)" /><StoreBanner v-if="index === 0" :banners="middleBanners" /></template>

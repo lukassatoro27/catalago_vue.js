@@ -473,8 +473,12 @@ async function checkStatus(silent=false){
       <div v-if="isMobile" class="shopping-mobile-actions"><button type="button" class="shopping-checkout-button is-primary" :disabled="cepBusy" @click="nextMobile(2)">Continuar</button><button type="button" class="shopping-checkout-button is-outline" @click="goStep(1)">Voltar</button></div>
      </div>
      <div class="shopping-delivery-schedule" :hidden="isMobile&&step!==3">
-      <fieldset v-if="expressAvailable" class="shopping-shipping-selection" :disabled="!cepValidated||cepBusy"><legend>Entrega expressa (opcional)</legend>
-       <button type="button" class="shopping-express-toggle" :class="{selected:useExpress}" :aria-pressed="useExpress" @click="useExpress=!useExpress"><span>{{useExpress?'Remover entrega expressa':'Ativar entrega expressa'}}</span><strong>{{money(expressPrice)}}</strong></button>
+      <fieldset v-if="expressAvailable" class="shopping-shipping-selection shopping-express-panel" :disabled="!cepValidated||cepBusy"><legend>Quer receber mais rápido?</legend>
+       <button type="button" class="shopping-express-toggle" :class="{selected:useExpress}" :aria-pressed="useExpress" @click="useExpress=!useExpress">
+        <span class="shopping-express-main"><span class="shopping-express-title"><span aria-hidden="true">⚡</span> Entrega expressa <span class="shopping-express-pill">Até 3 horas*</span></span><small>{{useExpress?'Expressa selecionada — clique para voltar ao frete grátis':'Opcional · Adicional de '+money(expressPrice)}}</small></span>
+        <span class="shopping-express-action">{{useExpress?'✓ Selecionada':'Selecionar'}} <strong>+ {{money(expressPrice)}}</strong></span>
+       </button>
+       <p class="shopping-express-terms">*Prazo sujeito à aprovação do pagamento, à disponibilidade e à confirmação do horário pela loja.</p>
       </fieldset>
       <div class="shopping-field"><label for="deliveryDate">Data de Entrega <span>*</span></label><input id="deliveryDate" v-model="form.deliveryDate" name="deliveryDate" type="date" :min="earliestDate" :disabled="!cepValidated||cepBusy" :aria-invalid="Boolean(fieldErrors.deliveryDate)" :aria-describedby="fieldErrors.deliveryDate?'deliveryDate-error':undefined" @blur="blurField('deliveryDate')"/><p v-if="fieldErrors.deliveryDate" id="deliveryDate-error" class="shopping-field-error">{{fieldErrors.deliveryDate}}</p></div>
       <div class="shopping-period-field"><h3 id="periods-label"><Clock :size="16"/> Período de Entrega <span>*</span></h3>
@@ -514,7 +518,7 @@ async function checkStatus(silent=false){
     <section class="shopping-form-card shopping-order-summary" aria-labelledby="summary-title">
      <h2 id="summary-title">Resumo da Compra</h2>
      <div class="shopping-summary-row"><span>Subtotal dos Itens</span><strong>{{money(subtotal)}}</strong></div>
-     <div class="shopping-summary-row shopping-summary-shipping"><span>{{useExpress?'Entrega expressa':'Entrega'}}</span><strong>{{shipping===null?'A calcular':shipping===0?'Grátis':money(shipping)}}</strong></div>
+     <div class="shopping-summary-row shopping-summary-shipping"><span>{{useExpress?'Entrega expressa':'Entrega'}}</span><strong>{{useExpress?money(shipping??0):'GRÁTIS'}}</strong></div>
      <div v-if="coupon" class="shopping-summary-row shopping-summary-discount"><span><Tag :size="14"/> Cupom ({{coupon.code}})</span><strong>− {{money(previewDiscount)}}</strong></div>
      <div class="shopping-summary-total checkout-total"><span>Total</span><strong>{{money(orderId?paymentTotal:total)}}</strong></div>
      <button type="submit" class="shopping-checkout-button is-primary shopping-payment-cta" :disabled="busy||cepBusy||couponBusy||(sundayBlocked&&!orderId)||Boolean(orderId&&confirmedTotal===null)"><LoaderCircle v-if="busy" :size="18" class="shopping-spin"/> {{busy?'Estamos conferindo seu pedido…':sundayBlocked&&!orderId?'Pedidos pausados aos domingos':orderId?(paymentState==='approved'?'Ver confirmação':orderClosed?'Ver situação do pedido':'Retomar pagamento'):'Ir para Pagamento'}}</button>

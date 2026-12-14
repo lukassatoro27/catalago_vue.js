@@ -438,3 +438,6 @@ svg { flex-shrink: 0; }
 .shop-online-panel p { max-width: 360px; line-height: 1.6; }
 
 .cart-quantity-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.cart-quantity-controls input{width:52px;text-align:center;appearance:textfield}.cart-quantity-controls input::-webkit-inner-spin-button,.cart-quantity-controls input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.cart-quantity-controls button,.cart-remove-button{min-width:44px;min-height:44px;border:1px solid #d5e3df;border-radius:8px}.cart-quantity-controls button:disabled{opacity:.4;cursor:not-allowed}.cart-remove-button{color:#b42318;background:#fff5f4;border-color:#f3d0cc}.cart-remove-button:hover{background:#ffe4e1}.cart-quantity-controls button:focus-visible,.cart-remove-button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* Selo de frete normal grátis no catálogo e no carrinho. */
+.shop-free-shipping { color:#087b52 !important; font-weight:800 !important; font-size:12px !important; letter-spacing:.025em; }

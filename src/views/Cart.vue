@@ -38,7 +38,7 @@ function adjustQuantity(id:string,delta:number){
    <p v-else class="notice error">Este produto não está mais disponível. Remova-o para continuar.</p>
    <button type="button" class="shopping-icon-button cart-remove-button" title="Remover produto" :aria-label="`Remover ${products[line.id]?.nome||'produto'} da cesta`" @click="removeFromCart(line.id)"><Trash2 :size="22"/></button>
   </article></section>
-  <aside class="checkout-panel checkout-summary"><h2>Resumo da compra</h2><p>Produtos <strong>{{money(subtotal)}}</strong></p><p>Entrega <span>Calculada pelo CEP</span></p><div class="checkout-total">Subtotal <strong>{{money(subtotal)}}</strong></div><p>Você pode aplicar seu cupom na próxima etapa.</p><RouterLink v-if="ready" to="/checkout" class="btn primary full">Finalizar compra <ArrowRight :size="17"/></RouterLink><button v-else class="btn primary full" disabled>Confira sua cesta</button><small><LockKeyhole :size="14"/> Pagamento com Pix ou cartão.</small></aside>
+  <aside class="checkout-panel checkout-summary"><h2>Resumo da compra</h2><p>Produtos <strong>{{money(subtotal)}}</strong></p><p>Entrega normal <strong class="shop-free-shipping">GRÁTIS</strong></p><div class="checkout-total">Subtotal <strong>{{money(subtotal)}}</strong></div><p>Você pode aplicar seu cupom na próxima etapa.</p><RouterLink v-if="ready" to="/checkout" class="btn primary full">Finalizar compra <ArrowRight :size="17"/></RouterLink><button v-else class="btn primary full" disabled>Confira sua cesta</button><small><LockKeyhole :size="14"/> Pagamento com Pix ou cartão.</small></aside>
  </div>
 </main><StoreFooter />
 </template>
